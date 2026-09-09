@@ -1,0 +1,52 @@
+:root {
+    --color-background: #030b17;
+    --color-surface: #071425;
+    --color-surface-soft: #142336;
+    --color-border: #0d294e;
+    --color-border-strong: #103767;
+    --color-text-primary: #dbdee2;
+    --color-text-secondary: #999da5;
+    --color-accent: #168bff;
+    --color-success: #20d34a;
+    --color-text-muted: #6f7782;
+    --font-primary: "Segoe UI", Arial, sans-serif;
+}
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+html,
+body {
+    min-height: 100%;
+}
+body{
+    min-width: 320px;
+    background-color:var(--color-background);
+    color: var(--color-text-primary);
+    font-family: var(--font-primary);
+    line-height: 1.5;
+}
+button,
+input{
+    font: inherit;
+} 
+img,
+video {
+    max-width: 100%;
+    height: auto;
+}
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+
+    padding: 0;
+    margin: -1px;
+
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+
+    white-space: nowrap;
+    border: 0;
+}

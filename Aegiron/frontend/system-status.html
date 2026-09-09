@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0"
+    />
+
+    <title>AEGIRON | System Status</title>
+
+    <link
+      rel="icon"
+      type="image/png"
+      href="assets/images/logo/aegiron-brand-mark.png"
+    />
+
+    <link
+      rel="stylesheet"
+      href="assets/css/base.css"
+    />
+
+    <link
+      rel="stylesheet"
+      href="assets/css/layouts/app-shell.css"
+    />
+
+    <link
+      rel="stylesheet"
+      href="assets/css/components/sidebar.css"
+    />
+
+    <link
+      rel="stylesheet"
+      href="assets/css/components/page-header.css"
+    />
+
+    <link
+      rel="stylesheet"
+      href="assets/css/components/panel.css"
+    />
+
+    <link
+      rel="stylesheet"
+      href="assets/css/components/status-card.css"
+    />
+
+    <link
+      rel="stylesheet"
+      href="assets/css/components/progress-ring.css"
+    />
+
+    <link
+      rel="stylesheet"
+      href="assets/css/components/filter-control.css"
+    />
+
+    <link
+      rel="stylesheet"
+      href="assets/css/components/health-states.css"
+    />
+
+    <link
+      rel="stylesheet"
+      href="assets/css/pages/system-status.css"
+    />
+
+    <script
+      src="assets/js/components/sidebar.js"
+      defer
+    ></script>
+
+    <script
+      src="assets/js/components/component-loader.js"
+      defer
+    ></script>
+
+    <script
+      src="assets/js/components/live-datetime.js"
+      defer
+    ></script>
+
+    <script
+      src="assets/js/pages/system-status.js"
+      defer
+    ></script>
+  </head>
+
+  <body>
+    <div class="app-layout">
+      <aside
+        class="sidebar"
+        data-sidebar-container
+        data-component-src="components/sidebar.html"
+        data-component-name="sidebar"
+      ></aside>
+
+      <main class="app-main system-status-main">
+        <header class="page-header system-status-page-header">
+          <div class="page-heading">
+            <h1 class="page-title">
+              System Status
+            </h1>
+
+            <p class="page-subtitle">
+              Real-time subsystem health, availability,
+              and fault monitoring
+            </p>
+          </div>
+
+          <div
+            class="system-meta"
+            data-system-meta-container
+            data-component-src="components/system-meta.html"
+            data-component-name="system-meta"
+          ></div>
+        </header>
+        <section
+  class="system-status-overview"
+  data-health-summary
+  aria-label="System health summary"
+></section>
+<section class="system-status-primary-grid">
+  <article class="panel subsystem-health-panel">
+    <header class="panel-header">
+      <div class="panel-heading">
+        <h2 class="panel-title">
+          Subsystem Health Center
+        </h2>
+      </div>
+
+      <ul
+        class="system-health-legend"
+        aria-label="Subsystem state legend"
+      >
+        <li
+          class="system-health-legend-item"
+          data-health-state="online"
+        >
+          <span
+            class="health-state-dot"
+            aria-hidden="true"
+          ></span>
+
+          <span>Online</span>
+        </li>
+
+        <li
+          class="system-health-legend-item"
+          data-health-state="degraded"
+        >
+          <span
+            class="health-state-dot"
+            aria-hidden="true"
+          ></span>
+
+          <span>Degraded</span>
+        </li>
+
+        <li
+          class="system-health-legend-item"
+          data-health-state="offline"
+        >
+          <span
+            class="health-state-dot"
+            aria-hidden="true"
+          ></span>
+
+          <span>Offline</span>
+        </li>
+      </ul>
+    </header>
+
+    <div
+      class="subsystem-health-grid"
+      data-subsystem-list
+    ></div>
+  </article>
+
+  <article class="panel recent-events-panel">
+    <header class="panel-header">
+      <div class="panel-heading">
+        <h2 class="panel-title">
+          Recent Faults &amp; Events
+        </h2>
+      </div>
+
+      
+    </header>
+
+    <ol
+  class="recent-events-list"
+  data-events-list
+></ol>
+  </article>
+</section>
+<section class="system-status-secondary-grid">
+  <article class="panel heartbeat-panel">
+    <header class="panel-header">
+      <div class="panel-heading">
+        <h2 class="panel-title">
+          Heartbeat / Availability Overview
+        </h2>
+      </div>
+
+      <label class="heartbeat-range-control">
+        <span class="visually-hidden">
+          Availability time range
+        </span>
+
+        <select
+          class="heartbeat-range-select"
+          aria-label="Availability time range"
+        >
+          <option value="30m" selected>
+            Last 30 Minutes
+          </option>
+        </select>
+      </label>
+    </header>
+
+    <div class="heartbeat-body">
+      <div class="heartbeat-scroll">
+        <div
+          class="heartbeat-table"
+          data-heartbeat-grid
+        ></div>
+      </div>
+
+      <footer class="heartbeat-footer">
+        <ul
+          class="heartbeat-legend"
+          aria-label="Availability state legend"
+        >
+          <li data-health-state="online">
+            <span
+              class="health-state-dot"
+              aria-hidden="true"
+            ></span>
+
+            <span>Online</span>
+          </li>
+
+          <li data-health-state="degraded">
+            <span
+              class="health-state-dot"
+              aria-hidden="true"
+            ></span>
+
+            <span>Degraded</span>
+          </li>
+
+          <li data-health-state="offline">
+            <span
+              class="health-state-dot"
+              aria-hidden="true"
+            ></span>
+
+            <span>Offline</span>
+          </li>
+
+          <li data-health-state="no-data">
+            <span
+              class="health-state-dot"
+              aria-hidden="true"
+            ></span>
+
+            <span>No Data</span>
+          </li>
+        </ul>
+
+        <p
+          class="heartbeat-updated"
+          data-heartbeat-updated
+        >
+          <span
+            class="health-state-dot"
+            data-health-state="online"
+            aria-hidden="true"
+          ></span>
+
+          <span>Updated: 14:32:18 (Now)</span>
+        </p>
+      </footer>
+    </div>
+  </article>
+
+  <article class="panel system-status-summary-panel">
+    <header class="panel-header">
+      <div class="panel-heading">
+        <h2 class="panel-title">
+          System Summary
+        </h2>
+      </div>
+    </header>
+
+    <div
+      class="system-status-summary-body"
+      data-system-summary
+    ></div>
+  </article>
+</section>
+      </main>
+    </div>
+  </body>
+</html>

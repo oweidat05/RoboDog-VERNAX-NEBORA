@@ -1,0 +1,65 @@
+.toggle-field {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+
+    color: var(--color-text-primary);
+
+    font-size: 11px;
+    cursor: pointer;
+}
+
+.toggle-control {
+    position: relative;
+
+    width: 38px;
+    height: 20px;
+    flex-shrink: 0;
+
+    border:
+        1px solid rgba(38, 72, 114, 0.62);
+
+    border-radius: 999px;
+    background-color:
+        rgba(38, 72, 114, 0.42);
+
+    transition:
+        background-color 160ms ease,
+        border-color 160ms ease;
+}
+
+.toggle-control::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+
+    width: 14px;
+    height: 14px;
+
+    border-radius: 50%;
+    background-color: #dbe7f1;
+
+    transition: transform 160ms ease;
+}
+
+.toggle-input:checked
++ .toggle-control {
+    border-color:
+        rgba(49, 161, 236, 0.88);
+
+    background-color: #209eea;
+}
+
+.toggle-input:checked
++ .toggle-control::after {
+    transform: translateX(17px);
+}
+
+.toggle-input:focus-visible
++ .toggle-control {
+    outline:
+        2px solid rgba(49, 161, 236, 0.62);
+
+    outline-offset: 2px;
+}

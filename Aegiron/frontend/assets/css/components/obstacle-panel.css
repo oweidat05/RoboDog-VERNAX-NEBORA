@@ -1,0 +1,129 @@
+.obstacle-panel {
+  --panel-accent: 225, 116, 37;
+  border-color: rgba(var(--panel-accent), 0.72);
+}
+
+.obstacle-panel .panel-header {
+  border-bottom-color: rgba(var(--panel-accent), 0.42);
+}
+
+.obstacle-panel-body {
+  min-height: 150px;
+  padding: 0;
+}
+
+.obstacle-readings {
+  min-height: 108px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.obstacle-reading {
+  --obstacle-state-color: #20d866;
+
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px;
+  border-right: 1px solid rgba(38, 72, 114, 0.24);
+}
+
+.obstacle-reading:last-child {
+  border-right: 0;
+}
+
+.obstacle-reading[data-state="warning"] {
+  --obstacle-state-color: #f08a2b;
+}
+
+.obstacle-reading[data-state="danger"] {
+  --obstacle-state-color: #ef3340;
+}
+
+.obstacle-reading-title {
+  color: var(--color-text-primary);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.obstacle-distance {
+  color: var(--color-text-primary);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.obstacle-gauge {
+  position: relative;
+  width: 76px;
+  height: 42px;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.obstacle-gauge::before {
+  content: "";
+
+  position: absolute;
+  top: 0;
+  left: 0;
+
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+
+  background: conic-gradient(
+    from 270deg,
+    var(--obstacle-state-color)
+      0deg
+      var(--proximity-angle),
+    rgba(38, 72, 114, 0.48)
+      var(--proximity-angle)
+      180deg,
+    transparent 180deg 360deg
+  );
+
+  -webkit-mask: radial-gradient(
+    farthest-side,
+    transparent calc(100% - 7px),
+    #000 calc(100% - 6px)
+  );
+
+  mask: radial-gradient(
+    farthest-side,
+    transparent calc(100% - 7px),
+    #000 calc(100% - 6px)
+  );
+}
+
+.obstacle-gauge-status {
+  position: relative;
+  z-index: 1;
+  margin-bottom: 1px;
+  color: var(--obstacle-state-color);
+  font-size: 9px;
+  line-height: 1;
+}
+
+.obstacle-safe-distance {
+  margin: 0 10px 10px;
+}
+
+.obstacle-information-icon {
+  width: 14px;
+  height: 14px;
+  display: grid;
+  place-items: center;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: 9px;
+  font-style: normal;
+  line-height: 1;
+}

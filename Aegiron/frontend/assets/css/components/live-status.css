@@ -1,0 +1,21 @@
+.live-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.live-status-dot {
+    width: 8px;
+    height: 8px;
+    flex: 0 0 8px;
+    border-radius: 50%;
+    background-color: #ff334f;
+    box-shadow:
+        0 0 10px rgba(255, 51, 79, 0.65);
+}
+
+.live-status-label {
+    color: var(--color-text-primary);
+    font-weight: 600;
+}

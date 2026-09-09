@@ -1,0 +1,123 @@
+.filter-control {
+    min-width: 0;
+    min-height: 44px;
+    position: relative;
+
+    display: flex;
+    align-items: center;
+    gap: 10px;
+
+    padding: 6px 34px 6px 12px;
+
+    border: 1px solid rgba(38, 72, 114, 0.4);
+    border-radius: 5px;
+
+    background-color: rgba(4, 12, 23, 0.72);
+    color: var(--color-text-secondary);
+
+    cursor: pointer;
+
+    transition:
+        border-color 160ms ease,
+        background-color 160ms ease;
+}
+
+.filter-control::after {
+    content: "";
+
+    width: 7px;
+    height: 7px;
+
+    position: absolute;
+    top: 50%;
+    right: 14px;
+
+    border-right: 1px solid currentColor;
+    border-bottom: 1px solid currentColor;
+
+    transform:
+        translateY(-70%)
+        rotate(45deg);
+
+    pointer-events: none;
+}
+
+.filter-control:hover {
+    border-color: rgba(49, 161, 236, 0.62);
+    background-color: rgba(7, 20, 37, 0.82);
+}
+
+.filter-control:focus-within {
+    border-color: rgba(49, 161, 236, 0.82);
+
+    box-shadow:
+        0 0 0 2px
+        rgba(49, 161, 236, 0.12);
+}
+
+.filter-control-icon {
+    width: 20px;
+    height: 20px;
+
+    display: block;
+    flex: 0 0 20px;
+}
+
+.filter-control-content {
+    min-width: 0;
+    flex: 1;
+
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.filter-control-label {
+    color: var(--color-text-secondary);
+    font-size: 10px;
+    line-height: 1;
+}
+
+.filter-control-select {
+    width: 100%;
+    min-width: 0;
+    padding: 0;
+
+    border: 0;
+    outline: 0;
+
+    appearance: none;
+    -webkit-appearance: none;
+
+    background: transparent;
+    color: var(--color-text-primary);
+
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.2;
+
+    cursor: pointer;
+}
+
+.filter-control-select option {
+    background-color: #071425;
+    color: var(--color-text-primary);
+}
+.filter-control--compact {
+    min-height: 30px;
+
+    padding:
+        0
+        30px
+        0
+        10px;
+
+    border-radius: 4px;
+}
+
+.filter-control--compact
+.filter-control-select {
+    font-size: 10px;
+    font-weight: 500;
+}

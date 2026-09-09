@@ -1,0 +1,126 @@
+.page-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 24px;
+    margin-bottom: 12px;
+}
+
+.page-title {
+    color: var(--color-text-primary);
+    font-size: 28px;
+    font-weight: 600;
+    line-height: 1.2;
+}
+
+.page-subtitle {
+    margin-top: 4px;
+    color: var(--color-text-secondary);
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.4;
+}
+
+.system-meta {
+    width: 438px;
+    max-width: 100%;
+    height: 50px;
+    display: grid;
+    grid-template-columns: 1.18fr 1fr 1.18fr;
+    margin-top: 8px;
+    border: 1px solid rgba(38, 72, 114, 0.22);
+    border-radius: 6px;
+    background-color: rgba(4, 12, 23, 0.88);
+}
+
+.system-meta-item {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 14px;
+}
+
+.system-meta-text,
+.system-time {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.system-meta-item + .system-meta-item {
+    border-left: 1px solid rgba(38, 72, 114, 0.24);
+}
+
+.system-meta-robot {
+    width: 32px;
+    height: auto;
+}
+
+.system-meta-icon {
+    width: 28px;
+    height: 28px;
+}
+
+.system-meta-label {
+    color: var(--color-text-secondary);
+    font-size: 10px;
+    font-weight: 400;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.system-meta-value {
+    color: var(--color-text-primary);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.system-meta-value-online {
+    color: #20d866;
+}
+
+.system-clock {
+    color: var(--color-text-primary);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.system-date {
+    color: var(--color-text-secondary);
+    font-size: 10px;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+@media (max-width: 800px) {
+    .page-header {
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .system-meta {
+        width: 100%;
+        margin-top: 0;
+    }
+}
+
+@media (max-width: 450px) {
+    .system-meta {
+        height: auto;
+        grid-template-columns: 1fr;
+    }
+
+    .system-meta-item {
+        min-height: 48px;
+    }
+
+    .system-meta-item + .system-meta-item {
+        border-left: 0;
+        border-top: 1px solid rgba(38, 72, 114, 0.42);
+    }
+}

@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <title>AEGIRON | Alerts & Detections</title>
+
+    <link
+      rel="icon"
+      type="image/png"
+      href="assets/images/logo/aegiron-brand-mark.png"
+    />
+
+    <link rel="stylesheet" href="assets/css/base.css" />
+
+    <link rel="stylesheet" href="assets/css/layouts/app-shell.css" />
+
+    <link rel="stylesheet" href="assets/css/components/sidebar.css" />
+
+    <link rel="stylesheet" href="assets/css/components/page-header.css" />
+
+    <link rel="stylesheet" href="assets/css/components/panel.css" />
+    <link rel="stylesheet" href="assets/css/components/alert-panel.css" />
+    <link rel="stylesheet" href="assets/css/components/alert-states.css" />
+    <link rel="stylesheet" href="assets/css/components/action-button.css" />
+    <link rel="stylesheet" href="assets/css/components/toggle-control.css" />
+    <link rel="stylesheet" href="assets/css/components/data-table.css" />
+    <link rel="stylesheet" href="assets/css/components/pagination.css" />
+    <link rel="stylesheet" href="assets/css/pages/alerts.css" />
+
+    <script src="assets/js/components/sidebar.js" defer></script>
+
+    <script src="assets/js/components/component-loader.js" defer></script>
+
+    <script src="assets/js/components/live-datetime.js" defer></script>
+
+    <script src="assets/js/pages/alerts.js" defer></script>
+  </head>
+
+  <body>
+    <div class="app-layout">
+      <aside
+        class="sidebar"
+        data-sidebar-container
+        data-component-src="components/sidebar.html"
+        data-component-name="sidebar"
+      ></aside>
+
+      <main class="app-main">
+        <header class="page-header">
+          <div class="page-heading">
+            <h1 class="page-title">Alerts &amp; Detections</h1>
+
+            <p class="page-subtitle">
+              Manage and review system alerts and detections
+            </p>
+          </div>
+
+          <div
+            class="system-meta"
+            data-system-meta-container
+            data-component-src="components/system-meta.html"
+            data-component-name="system-meta"
+          ></div>
+        </header>
+        <section class="alerts-filter-panel" aria-label="Alert filters">
+          <form class="alerts-filter-form" data-alerts-filter-form>
+            <div class="alerts-filter-field">
+              <label for="alert-status"> Status </label>
+
+              <select id="alert-status" name="status">
+                <option value="">All Statuses</option>
+
+                <option value="pending">Pending</option>
+
+                <option value="under-review">Under Review</option>
+
+                <option value="verified">Verified</option>
+
+                <option value="false-positive">False Positive</option>
+              </select>
+            </div>
+
+            <div class="alerts-filter-field">
+              <label> Date Range </label>
+
+              <button
+                class="alerts-date-button"
+                type="button"
+                data-date-range-button
+              >
+                <span class="alerts-calendar-icon" aria-hidden="true"></span>
+
+                <span> May 20, 2025 – May 20, 2025 </span>
+
+                <span class="alerts-chevron" aria-hidden="true"></span>
+              </button>
+            </div>
+
+            <div class="alerts-filter-field">
+              <label for="alert-confidence"> Confidence </label>
+
+              <select id="alert-confidence" name="confidence">
+                <option value="">All Confidence</option>
+
+                <option value="high">High: 80% – 100%</option>
+
+                <option value="medium">Medium: 60% – 79%</option>
+
+                <option value="low">Low: Below 60%</option>
+              </select>
+            </div>
+
+            <div class="alerts-search-field">
+              <label class="visually-hidden" for="alert-search">
+                Search alerts
+              </label>
+
+              <span class="alerts-search-icon" aria-hidden="true"></span>
+
+              <input
+                id="alert-search"
+                name="search"
+                type="search"
+                placeholder="Search Alerts"
+                autocomplete="off"
+              />
+            </div>
+
+            <button class="alerts-clear-button" type="reset">
+              <span class="alerts-clear-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                  <path d="M3 4H21L14 12V17L10 20V12Z"></path>
+
+                  <path d="M16 16L21 21"></path>
+                  <path d="M21 16L16 21"></path></svg
+              ></span>
+
+              <span>Clear Filters</span>
+            </button>
+          </form>
+        </section>
+        <section class="alerts-summary-grid" aria-label="Alerts summary">
+          <article class="alerts-summary-card" data-summary-tone="danger">
+            <span class="alerts-summary-icon" aria-hidden="true">
+              <svg viewBox="0 0 48 48">
+                <path d="M24 5L44 40H4Z"></path>
+
+                <path d="M24 17V28"></path>
+
+                <circle cx="24" cy="34" r="1.6"></circle>
+              </svg>
+            </span>
+
+            <div class="alerts-summary-content">
+              <h2 class="alerts-summary-title">Total Alerts</h2>
+
+              <strong class="alerts-summary-value" data-alert-summary="total">—</strong>
+
+              <p class="alerts-summary-change">
+                <span class="alerts-summary-trend"> ↑ 18% </span>
+
+                <span>vs yesterday</span>
+              </p>
+            </div>
+          </article>
+
+          <article class="alerts-summary-card" data-summary-tone="pending">
+            <span class="alerts-summary-icon" aria-hidden="true"
+              ><svg viewBox="0 0 48 48">
+                <path d="M38 17A15 15 0 0 0 12 11"></path>
+                <path d="M12 5V11H18"></path>
+
+                <path d="M10 31A15 15 0 0 0 36 37"></path>
+                <path d="M36 43V37H30"></path>
+
+                <circle cx="24" cy="21" r="3.5"></circle>
+
+                <path d="M18 32A6 6 0 0 1 30 32"></path>
+              </svg>
+            </span>
+
+            <div class="alerts-summary-content">
+              <h2 class="alerts-summary-title">Pending Review</h2>
+
+              <strong class="alerts-summary-value" data-alert-summary="pending">—</strong>
+
+              <p class="alerts-summary-change">
+                <span class="alerts-summary-trend"> ↑ 7% </span>
+
+                <span>vs yesterday</span>
+              </p>
+            </div>
+          </article>
+
+          <article class="alerts-summary-card" data-summary-tone="review">
+            <span class="alerts-summary-icon" aria-hidden="true">
+              <svg viewBox="0 0 48 48">
+                <path
+                  d="M4 24S11 12 24 12S44 24 44 24S37 36 24 36S4 24 4 24Z"
+                ></path>
+
+                <circle cx="24" cy="24" r="6"></circle>
+              </svg>
+            </span>
+
+            <div class="alerts-summary-content">
+              <h2 class="alerts-summary-title">Under Review</h2>
+
+              <strong class="alerts-summary-value" data-alert-summary="under-review">—</strong>
+
+              <p class="alerts-summary-change">
+                <span class="alerts-summary-trend"> ↓ 6% </span>
+
+                <span>vs yesterday</span>
+              </p>
+            </div>
+          </article>
+
+          <article class="alerts-summary-card" data-summary-tone="verified">
+            <span class="alerts-summary-icon" aria-hidden="true">
+              <svg viewBox="0 0 48 48">
+                <path
+                  d="M24 4L39 10V21C39 31 33 39 24 44C15 39 9 31 9 21V10Z"
+                ></path>
+
+                <path d="M16 24L22 30L33 18"></path>
+              </svg>
+            </span>
+
+            <div class="alerts-summary-content">
+              <h2 class="alerts-summary-title">Verified</h2>
+
+              <strong class="alerts-summary-value" data-alert-summary="verified">—</strong>
+
+              <p class="alerts-summary-change">
+                <span class="alerts-summary-trend"> ↑ 12% </span>
+
+                <span>vs yesterday</span>
+              </p>
+            </div>
+          </article>
+
+          <article class="alerts-summary-card" data-summary-tone="neutral">
+            <span class="alerts-summary-icon" aria-hidden="true">
+              <svg viewBox="0 0 48 48">
+                <circle cx="24" cy="24" r="19"></circle>
+
+                <path d="M17 17L31 31"></path>
+                <path d="M31 17L17 31"></path>
+              </svg>
+            </span>
+
+            <div class="alerts-summary-content">
+              <h2 class="alerts-summary-title">False Positives</h2>
+
+              <strong class="alerts-summary-value" data-alert-summary="false-positive">—</strong>
+
+              <p class="alerts-summary-change">
+                <span class="alerts-summary-trend"> ↓ 3% </span>
+
+                <span>vs yesterday</span>
+              </p>
+            </div>
+          </article>
+        </section>
+        <section
+          class="panel alerts-table-panel"
+          aria-labelledby="recent-alerts-title"
+        >
+          <header class="alerts-table-header">
+            <h2 class="alerts-table-title" id="recent-alerts-title">
+              Recent Alerts &amp; Detections
+            </h2>
+
+            <div class="alerts-table-controls">
+              <label class="toggle-field alerts-auto-refresh">
+                <span>Auto Refresh</span>
+
+                <input
+                  class="toggle-input alerts-auto-refresh-input visually-hidden"
+                  type="checkbox"
+                  checked
+                  data-auto-refresh
+                />
+
+                <span
+                  class="toggle-control alerts-toggle-control"
+                  aria-hidden="true"
+                ></span>
+              </label>
+
+              <button
+                class="action-button alerts-export-button"
+                type="button"
+                data-alerts-export
+              >
+                <span class="alerts-export-icon" aria-hidden="true"></span>
+
+                <span>Export</span>
+              </button>
+            </div>
+          </header>
+
+          <div class="data-table-scroll alerts-table-scroll">
+            <table class="data-table alerts-table">
+              <caption class="visually-hidden">
+                Recent alert and detection records
+              </caption>
+
+              <thead>
+                <tr>
+                  <th class="alerts-severity-column" scope="col">
+                    <span class="visually-hidden"> Severity </span>
+                  </th>
+
+                  <th scope="col">Alert ID</th>
+
+                  <th scope="col" aria-sort="descending">
+                    <span class="alerts-sort-label">
+                      <span>Time Detected</span>
+
+                      <svg viewBox="0 0 16 16" aria-hidden="true">
+                        <path d="M4 6L8 2L12 6"></path>
+                        <path d="M4 10L8 14L12 10"></path>
+                      </svg>
+                    </span>
+                  </th>
+
+                  <th scope="col">Object Type</th>
+
+                  <th scope="col">Confidence</th>
+
+                  <th scope="col">Camera / Source</th>
+
+                  <th scope="col">Status</th>
+
+                  <th scope="col">Actions</th>
+                </tr>
+              </thead>
+
+              <tbody data-alerts-table-body></tbody>
+            </table>
+          </div>
+
+          <footer class="pagination-footer alerts-table-footer">
+            <p
+              class="pagination-summary alerts-results-summary"
+              data-results-summary
+            >
+              Showing 1 to 10 of 128 alerts
+            </p>
+
+            <nav
+              class="pagination alerts-pagination"
+              aria-label="Alerts pages"
+              data-alerts-pagination
+            >
+              <button
+                class="pagination-button pagination-arrow alerts-page-button alerts-page-arrow"
+                type="button"
+                aria-label="Previous page"
+                data-page-previous
+                disabled
+              >
+                ‹
+              </button>
+
+              <button
+                class="pagination-button alerts-page-button"
+                type="button"
+                aria-current="page"
+                data-page="1"
+              >
+                1
+              </button>
+
+              <button
+                class="pagination-button alerts-page-button"
+                type="button"
+                data-page="2"
+              >
+                2
+              </button>
+
+              <button
+                class="pagination-button alerts-page-button"
+                type="button"
+                data-page="3"
+              >
+                3
+              </button>
+
+              <button
+                class="pagination-button alerts-page-button"
+                type="button"
+                data-page="4"
+              >
+                4
+              </button>
+
+              <button
+                class="pagination-button alerts-page-button"
+                type="button"
+                data-page="5"
+              >
+                5
+              </button>
+
+              <span
+                class="pagination-ellipsis alerts-page-ellipsis"
+                aria-hidden="true"
+              >
+                …
+              </span>
+
+              <button
+                class="pagination-button alerts-page-button"
+                type="button"
+                data-page="13"
+              >
+                13
+              </button>
+
+              <button
+                class="pagination-button pagination-arrow alerts-page-button alerts-page-arrow"
+                type="button"
+                aria-label="Next page"
+                data-page-next
+              >
+                ›
+              </button>
+            </nav>
+
+            <label class="pagination-page-size alerts-page-size">
+              <span>Rows per page</span>
+
+              <select data-page-size>
+                <option value="10" selected>10</option>
+
+                <option value="25">25</option>
+
+                <option value="50">50</option>
+              </select>
+            </label>
+          </footer>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

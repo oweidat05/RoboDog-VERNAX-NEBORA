@@ -1,0 +1,366 @@
+generator client {
+ provider        = "prisma-client"
+  output          = "../generated/prisma"
+  previewFeatures = ["partialIndexes"]
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id                  String    @id @default(uuid()) @db.Uuid
+  username            String    @unique @db.VarChar(50)
+  email               String?   @unique @db.VarChar(254)
+  passwordHash        String    @map("password_hash") @db.VarChar(255)
+  displayName         String    @map("display_name") @db.VarChar(100)
+  isActive            Boolean   @default(true) @map("is_active")
+  failedLoginAttempts Int       @default(0) @map("failed_login_attempts")
+  lockedUntil         DateTime? @map("locked_until") @db.Timestamptz(3)
+  lastLoginAt         DateTime? @map("last_login_at") @db.Timestamptz(3)
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  sessions AuthSession[]
+    reviews Review[]
+      auditLogs AuditLog[]
+  @@map("users")
+}
+model AuthSession {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  tokenHash  String    @unique @map("token_hash") @db.Char(64)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(3)
+  lastUsedAt DateTime? @map("last_used_at") @db.Timestamptz(3)
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("auth_sessions")
+}
+model Robot {
+  id        String   @id @default(uuid()) @db.Uuid
+  code      String   @unique @db.VarChar(50)
+  name      String   @db.VarChar(100)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+ cameras Camera[]
+   telemetrySamples TelemetrySample[]
+  subsystems       Subsystem[]
+  @@map("robots")
+}
+model Camera {
+  id        String   @id @default(uuid()) @db.Uuid
+  robotId   String   @map("robot_id") @db.Uuid
+  code      String   @unique @db.VarChar(50)
+  name      String   @db.VarChar(100)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  robot Robot @relation(fields: [robotId], references: [id], onDelete: Restrict)
+    detections Detection[]
+      mediaAssets MediaAsset[]
+  @@index([robotId])
+  @@map("cameras")
+}
+model AiModelVersion {
+  id        String   @id @default(uuid()) @db.Uuid
+  modelName String   @map("model_name") @db.VarChar(100)
+  version   String   @db.VarChar(50)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+    detections Detection[]
+  @@unique([modelName, version])
+  @@map("ai_model_versions")
+}
+model Detection {
+  id               String   @id @default(uuid()) @db.Uuid
+  publicId         String   @unique @map("public_id") @db.VarChar(50)
+  cameraId         String   @map("camera_id") @db.Uuid
+  aiModelVersionId String   @map("ai_model_version_id") @db.Uuid
+  objectType       String   @map("object_type") @db.VarChar(100)
+  confidence       Decimal  @db.Decimal(5, 4)
+  detectedAt       DateTime @map("detected_at") @db.Timestamptz(3)
+  receivedAt       DateTime @default(now()) @map("received_at") @db.Timestamptz(3)
+  latitude         Decimal? @db.Decimal(9, 6)
+  longitude        Decimal? @db.Decimal(9, 6)
+  altitudeM        Decimal? @map("altitude_m") @db.Decimal(8, 2)
+  gpsObservedAt    DateTime? @map("gps_observed_at") @db.Timestamptz(3)
+
+  camera        Camera         @relation(fields: [cameraId], references: [id], onDelete: Restrict)
+  aiModelVersion AiModelVersion @relation(fields: [aiModelVersionId], references: [id], onDelete: Restrict)
+  alertId           String?  @map("alert_id") @db.Uuid
+  isPrimary         Boolean  @default(false) @map("is_primary")
+    alert Alert? @relation(fields: [alertId], references: [id], onDelete: Restrict)
+      sourceFrameId     String?  @map("source_frame_id") @db.Uuid
+  @@index([detectedAt])
+  @@index([cameraId, detectedAt])
+  @@index([aiModelVersionId])
+    @@index([alertId])
+      @@index([sourceFrameId])
+       @@unique([alertId], map: "detections_one_primary_per_alert_key", where: { isPrimary: true })
+  @@map("detections")
+    sourceFrame MediaAsset? @relation(fields: [sourceFrameId], references: [id], onDelete: Restrict)
+}
+enum AlertStatus {
+  PENDING        @map("pending")
+  UNDER_REVIEW   @map("under_review")
+  VERIFIED       @map("verified")
+  FALSE_POSITIVE @map("false_positive")
+
+  @@map("alert_status")
+}
+
+enum AlertSeverity {
+  CRITICAL @map("critical")
+  WARNING  @map("warning")
+  CAUTION  @map("caution")
+
+  @@map("alert_severity")
+}
+model Alert {
+  id         String        @id @default(uuid()) @db.Uuid
+  publicId   String        @unique @map("public_id") @db.VarChar(50)
+  status     AlertStatus   @default(PENDING)
+  severity   AlertSeverity
+  readAt     DateTime?     @map("read_at") @db.Timestamptz(3)
+  createdAt  DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  detections Detection[]
+    reviews Review[]
+      tagLinks AlertTag[]
+
+  @@index([status, createdAt])
+  @@index([readAt, createdAt])
+  @@index([createdAt])
+  @@map("alerts")
+}
+enum ReviewDecision {
+  VERIFIED       @map("verified")
+  FALSE_POSITIVE @map("false_positive")
+
+  @@map("review_decision")
+}
+model Review {
+  id          String          @id @default(uuid()) @db.Uuid
+  alertId     String          @map("alert_id") @db.Uuid
+  reviewerId  String          @map("reviewer_id") @db.Uuid
+  decision    ReviewDecision?
+  notes       String?         @db.VarChar(500)
+  startedAt   DateTime        @default(now()) @map("started_at") @db.Timestamptz(3)
+  completedAt DateTime?       @map("completed_at") @db.Timestamptz(3)
+  updatedAt   DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  alert    Alert @relation(fields: [alertId], references: [id], onDelete: Restrict)
+  reviewer User  @relation(fields: [reviewerId], references: [id], onDelete: Restrict)
+
+  @@index([alertId, startedAt])
+  @@index([reviewerId, startedAt])
+  @@unique([alertId], map: "reviews_one_open_per_alert_key", where: { completedAt: null })
+  @@map("reviews")
+}
+model MediaAsset {
+  id          String   @id @default(uuid()) @db.Uuid
+  cameraId    String   @map("camera_id") @db.Uuid
+  storageKey  String   @unique @map("storage_key") @db.VarChar(500)
+  mimeType    String   @map("mime_type") @db.VarChar(100)
+  byteSize    Int      @map("byte_size")
+  widthPx     Int?     @map("width_px")
+  heightPx    Int?     @map("height_px")
+  capturedAt  DateTime @map("captured_at") @db.Timestamptz(3)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  camera    Camera      @relation(fields: [cameraId], references: [id], onDelete: Restrict)
+  detections Detection[]
+
+  @@index([cameraId, capturedAt])
+  @@map("media_assets")
+}
+model Tag {
+  id        String   @id @default(uuid()) @db.Uuid
+  key       String   @unique @db.VarChar(50)
+  name      String   @db.VarChar(100)
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  alertLinks AlertTag[]
+
+  @@map("tags")
+}
+
+model AlertTag {
+  alertId    String   @map("alert_id") @db.Uuid
+  tagId      String   @map("tag_id") @db.Uuid
+  assignedAt DateTime @default(now()) @map("assigned_at") @db.Timestamptz(3)
+
+  alert Alert @relation(fields: [alertId], references: [id], onDelete: Cascade)
+  tag   Tag   @relation(fields: [tagId], references: [id], onDelete: Restrict)
+
+  @@id([alertId, tagId])
+  @@index([tagId])
+  @@map("alert_tags")
+}
+enum AuditActorKind {
+  USER      @map("user")
+  SYSTEM    @map("system")
+  ANONYMOUS @map("anonymous")
+
+  @@map("audit_actor_kind")
+}
+
+enum SubsystemHealthState {
+  ONLINE   @map("online")
+  DEGRADED @map("degraded")
+  OFFLINE  @map("offline")
+  NO_DATA  @map("no_data")
+
+  @@map("subsystem_health_state")
+}
+
+enum MonitorRunStatus {
+  RUNNING   @map("running")
+  COMPLETED @map("completed")
+  PARTIAL   @map("partial")
+  FAILED    @map("failed")
+
+  @@map("monitor_run_status")
+}
+
+enum SystemEventType {
+  DEGRADED @map("degraded")
+  OFFLINE  @map("offline")
+  NO_DATA  @map("no_data")
+  RECOVERY @map("recovery")
+
+  @@map("system_event_type")
+}
+
+model AuditLog {
+  id          String         @id @default(uuid()) @db.Uuid
+  occurredAt  DateTime       @default(now()) @map("occurred_at") @db.Timestamptz(3)
+  actorKind   AuditActorKind @map("actor_kind")
+  actorUserId String?        @map("actor_user_id") @db.Uuid
+  action      String         @db.VarChar(100)
+  targetType  String?        @map("target_type") @db.VarChar(50)
+  targetId    String?        @map("target_id") @db.VarChar(100)
+  clientIp    String?        @map("client_ip") @db.Inet
+  userAgent   String?        @map("user_agent") @db.VarChar(512)
+  metadata    Json           @default("{}") @db.JsonB
+
+  actor User? @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([occurredAt])
+  @@index([actorUserId, occurredAt])
+  @@index([action, occurredAt])
+  @@index([targetType, targetId, occurredAt])
+  @@index([clientIp, occurredAt])
+  @@map("audit_logs")
+}
+
+model TelemetrySample {
+  id                        Int      @id @default(autoincrement())
+  robotId                   String   @map("robot_id") @db.Uuid
+  observedAt                DateTime @map("observed_at") @db.Timestamptz(3)
+  receivedAt                DateTime @default(now()) @map("received_at") @db.Timestamptz(3)
+  robotBatteryPct           Decimal? @map("robot_battery_pct") @db.Decimal(5, 2)
+  robotBatteryVoltageV      Decimal? @map("robot_battery_voltage_v") @db.Decimal(6, 3)
+  controllerBatteryPct      Decimal? @map("controller_battery_pct") @db.Decimal(5, 2)
+  controllerBatteryVoltageV Decimal? @map("controller_battery_voltage_v") @db.Decimal(6, 3)
+  rollDeg                   Decimal? @map("roll_deg") @db.Decimal(7, 3)
+  pitchDeg                  Decimal? @map("pitch_deg") @db.Decimal(7, 3)
+  yawDeg                    Decimal? @map("yaw_deg") @db.Decimal(7, 3)
+  communicationQualityPct   Decimal? @map("communication_quality_pct") @db.Decimal(5, 2)
+  aiInferenceLoadPct        Decimal? @map("ai_inference_load_pct") @db.Decimal(5, 2)
+  latitude                  Decimal? @db.Decimal(9, 6)
+  longitude                 Decimal? @db.Decimal(9, 6)
+  altitudeM                 Decimal? @map("altitude_m") @db.Decimal(8, 2)
+  gpsSatelliteCount         Int?     @map("gps_satellite_count") @db.SmallInt
+  ultrasonicFrontCm         Decimal? @map("ultrasonic_front_cm") @db.Decimal(7, 2)
+  ultrasonicLeftCm          Decimal? @map("ultrasonic_left_cm") @db.Decimal(7, 2)
+  ultrasonicRightCm         Decimal? @map("ultrasonic_right_cm") @db.Decimal(7, 2)
+  ultrasonicRearCm          Decimal? @map("ultrasonic_rear_cm") @db.Decimal(7, 2)
+
+  robot Robot @relation(fields: [robotId], references: [id], onDelete: Restrict)
+
+  @@unique([robotId, observedAt])
+  @@index([receivedAt])
+  @@map("telemetry_samples")
+}
+
+model Subsystem {
+  id           String   @id @default(uuid()) @db.Uuid
+  robotId      String?  @map("robot_id") @db.Uuid
+  code         String   @unique @db.VarChar(50)
+  name         String   @db.VarChar(100)
+  description  String   @db.VarChar(200)
+  isActive     Boolean  @default(true) @map("is_active")
+  isCritical   Boolean  @default(false) @map("is_critical")
+  displayOrder Int      @default(0) @map("display_order")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  robot         Robot?                   @relation(fields: [robotId], references: [id], onDelete: Restrict)
+  healthSamples SubsystemHealthSample[]
+  events        SystemEvent[]
+
+  @@index([robotId])
+  @@index([isActive, displayOrder])
+  @@map("subsystems")
+}
+
+model MonitorRun {
+  id           String           @id @default(uuid()) @db.Uuid
+  status       MonitorRunStatus @default(RUNNING)
+  errorMessage String?          @map("error_message") @db.VarChar(500)
+  startedAt    DateTime         @default(now()) @map("started_at") @db.Timestamptz(3)
+  completedAt  DateTime?        @map("completed_at") @db.Timestamptz(3)
+
+  healthSamples SubsystemHealthSample[]
+  events        SystemEvent[]
+
+  @@index([startedAt])
+  @@index([status, completedAt])
+  @@map("monitor_runs")
+}
+
+model SubsystemHealthSample {
+  id              String               @id @default(uuid()) @db.Uuid
+  monitorRunId    String               @map("monitor_run_id") @db.Uuid
+  subsystemId     String               @map("subsystem_id") @db.Uuid
+  state           SubsystemHealthState
+  checkedAt       DateTime             @default(now()) @map("checked_at") @db.Timestamptz(3)
+  lastHeartbeatAt DateTime?            @map("last_heartbeat_at") @db.Timestamptz(3)
+  latencyMs       Int?                 @map("latency_ms")
+  uptimeSeconds   Int?                 @map("uptime_seconds")
+
+  monitorRun MonitorRun @relation(fields: [monitorRunId], references: [id], onDelete: Cascade)
+  subsystem  Subsystem  @relation(fields: [subsystemId], references: [id], onDelete: Restrict)
+
+  @@unique([monitorRunId, subsystemId])
+  @@index([subsystemId, checkedAt])
+  @@index([checkedAt])
+  @@map("subsystem_health_samples")
+}
+
+model SystemEvent {
+  id           String          @id @default(uuid()) @db.Uuid
+  subsystemId  String          @map("subsystem_id") @db.Uuid
+  monitorRunId String?         @map("monitor_run_id") @db.Uuid
+  type         SystemEventType
+  title        String          @db.VarChar(150)
+  description  String          @db.VarChar(500)
+  occurredAt   DateTime        @map("occurred_at") @db.Timestamptz(3)
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  subsystem Subsystem  @relation(fields: [subsystemId], references: [id], onDelete: Restrict)
+  monitorRun MonitorRun? @relation(fields: [monitorRunId], references: [id], onDelete: SetNull)
+
+  @@index([occurredAt])
+  @@index([subsystemId, occurredAt])
+  @@index([type, occurredAt])
+  @@index([monitorRunId])
+  @@map("system_events")
+}

@@ -1,0 +1,324 @@
+.status-overview {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.dashboard-primary-grid {
+  margin-top: 10px;
+  display: grid;
+  grid-template-columns:
+    minmax(0, 2.15fr)
+    repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.dashboard-secondary-grid {
+  margin-top: 8px;
+  display: grid;
+  grid-template-columns:
+    minmax(0, 1.05fr)
+    minmax(0, 1.95fr);
+  gap: 8px;
+}
+
+.recent-alerts-view-all {
+  flex-shrink: 0;
+  color: rgba(76, 146, 220, 0.92);
+  font-size: 10px;
+  line-height: 1;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.recent-alerts-view-all:hover {
+  color: rgba(113, 180, 248, 1);
+}
+.recent-alerts-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recent-alert-item {
+ 
+
+  min-height: 50px;
+  display: grid;
+  grid-template-columns:
+    18px
+    minmax(0, 1fr)
+    104px
+    66px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  border-bottom: 1px solid rgba(38, 72, 114, 0.22);
+}
+
+.recent-alert-item:last-child {
+  border-bottom: 0;
+}
+
+
+
+
+.recent-alert-message {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-primary);
+  font-size: 10px;
+  line-height: 1.25;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.recent-alert-time {
+  color: var(--color-text-secondary);
+  font-size: 9px;
+  line-height: 1;
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+
+
+.recent-alert-item[data-review-status="unverified"] .recent-alert-status {
+  color: #ef3340;
+  border-color: rgba(239, 51, 64, 0.58);
+  background-color: rgba(239, 51, 64, 0.1);
+}
+
+
+.recent-alert-item[data-review-status="under-review"] .recent-alert-status {
+  color: #f08a2b;
+  border-color: rgba(240, 138, 43, 0.58);
+  background-color: rgba(240, 138, 43, 0.1);
+}
+
+.recent-alert-item[data-review-status="verified"] .recent-alert-status {
+  color: #20d866;
+  border-color: rgba(32, 216, 102, 0.5);
+  background-color: rgba(32, 216, 102, 0.09);
+}
+.telemetry-overview-panel {
+  display: flex;
+  flex-direction: column;
+}
+
+.telemetry-overview-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns:
+    minmax(0, 0.9fr)
+    minmax(0, 0.9fr)
+    minmax(0, 2.2fr)
+    minmax(0, 1.15fr);
+}
+
+.telemetry-metric-card {
+  
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px;
+  border-right: 1px solid rgba(38, 72, 114, 0.24);
+}
+
+.telemetry-metric-title {
+ 
+  font-size: 10px;
+ 
+  
+  text-align: center;
+}
+
+
+.telemetry-imu-card {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 8px 10px 6px;
+  border-right: 1px solid rgba(38, 72, 114, 0.24);
+}
+
+.telemetry-imu-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+
+.telemetry-communication-card {
+  border-right: 0;
+}
+
+.telemetry-communication-card .telemetry-gauge-label {
+  color: #20d866;
+}
+
+
+.dashboard-card-grid {
+  margin-top: 8px;
+  display: grid;
+  gap: 8px;
+}
+.dashboard-tertiary-grid {
+  grid-template-columns:
+    minmax(0, 1.2fr)
+    minmax(0, 1.2fr)
+    minmax(0, 1fr);
+}
+
+
+
+.system-summary-panel {
+  border-color: rgba(var(--panel-accent), 0.72);
+}
+.dashboard-tertiary-grid .panel-header {
+  border-bottom-color: rgba(var(--panel-accent), 0.42);
+}
+
+
+
+
+.dashboard-tertiary-grid
+> .system-summary-panel {
+    --panel-accent: 49, 165, 194;
+    border-color:
+        rgba(49, 165, 194, 0.72);
+}
+
+.dashboard-tertiary-grid
+> .system-summary-panel
+> .panel-header {
+    border-bottom-color:
+        rgba(49, 165, 194, 0.42);
+}
+.system-summary-panel {
+  display: flex;
+  flex-direction: column;
+}
+
+.system-summary-panel .robot-info-list {
+  flex: 1;
+  min-height: 0;
+
+  display: flex;
+  flex-direction: column;
+}
+
+.system-summary-panel .robot-info-row {
+  flex: 1;
+}
+@media (max-width: 1100px) {
+  .status-overview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dashboard-primary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .camera-panel {
+    grid-column: 1 / -1;
+  }
+
+  .dashboard-secondary-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .dashboard-tertiary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .system-summary-panel {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 450px) {
+  .status-overview,
+  .dashboard-primary-grid,
+  .dashboard-tertiary-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .camera-panel,
+  .system-summary-panel {
+    grid-column: auto;
+  }
+
+
+  .recent-alert-item {
+    min-height: 64px;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "icon message status"
+      "icon time    status";
+    row-gap: 4px;
+    padding-block: 8px;
+  }
+
+  .recent-alert-warning-icon {
+    grid-area: icon;
+  }
+
+  .recent-alert-message {
+    grid-area: message;
+    overflow: visible;
+    white-space: normal;
+    text-overflow: clip;
+  }
+
+  .recent-alert-time {
+    grid-area: time;
+  }
+
+  .recent-alert-status {
+    grid-area: status;
+    align-self: center;
+  }
+  .telemetry-overview-grid {
+    height: auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .telemetry-overview-grid > * {
+    min-width: 0;
+  }
+
+  .telemetry-overview-grid > :nth-child(2) {
+    border-right: 0;
+  }
+
+  .telemetry-imu-card {
+    grid-column: 1 / -1;
+    border-top: 1px solid rgba(38, 72, 114, 0.34);
+    border-right: 0;
+  }
+
+  .telemetry-communication-card {
+    grid-column: 1 / -1;
+    border-top: 1px solid rgba(38, 72, 114, 0.34);
+    border-right: 0;
+  }
+
+  .telemetry-imu-header {
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .telemetry-chart-legend {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .telemetry-imu-chart {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+}

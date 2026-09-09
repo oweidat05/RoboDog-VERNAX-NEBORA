@@ -1,0 +1,786 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <title>AEGIRON | Live Monitoring</title>
+
+    <link
+      rel="icon"
+      type="image/png"
+      href="assets/images/logo/aegiron-brand-mark.png"
+    />
+
+    <link rel="stylesheet" href="assets/css/base.css" />
+    <link rel="stylesheet" href="assets/css/layouts/app-shell.css" />
+    <link rel="stylesheet" href="assets/css/components/sidebar.css" />
+
+    <link rel="stylesheet" href="assets/css/components/page-header.css" />
+    <link rel="stylesheet" href="assets/css/components/panel.css" />
+    <link rel="stylesheet" href="assets/css/components/camera-feed.css" />
+    <link rel="stylesheet" href="assets/css/components/alert-panel.css" />
+    <link rel="stylesheet" href="assets/css/components/robot-info.css" />
+    <link rel="stylesheet" href="assets/css/components/location-panel.css" />
+
+    <link rel="stylesheet" href="assets/css/components/obstacle-panel.css" />
+    <link rel="stylesheet" href="assets/css/components/live-status.css" />
+    <link
+    rel="stylesheet"
+    href="assets/css/components/battery-indicator.css"
+/>
+
+    <link rel="stylesheet" href="assets/css/pages/live-monitoring.css" />
+    <script src="assets/js/components/camera-feed.js" defer></script>
+
+    <script src="assets/js/components/sidebar.js" defer></script>
+    <script src="assets/js/components/component-loader.js" defer></script>
+
+    <script src="assets/js/components/live-datetime.js" defer></script>
+
+    <script src="assets/js/pages/live-monitoring.js" defer></script>
+  </head>
+
+  <body>
+    <div class="app-layout">
+      <aside
+        class="sidebar"
+        data-sidebar-container
+        data-component-src="components/sidebar.html"
+        data-component-name="sidebar"
+      ></aside>
+
+      <main class="app-main">
+        <header class="page-header">
+          <div class="page-heading">
+            <h1 class="page-title">Live Monitoring</h1>
+
+            <p class="page-subtitle live-status">
+              <span class="live-status-dot" aria-hidden="true"></span>
+
+              <span class="live-status-label"> LIVE </span>
+
+              <span> Real-time surveillance and threat detection </span>
+            </p>
+          </div>
+
+          <div
+            class="system-meta"
+            data-system-meta-container
+            data-component-src="components/system-meta.html"
+            data-component-name="system-meta"
+          ></div>
+        </header>
+        <section
+          class="live-monitoring-primary-grid"
+          aria-label="Live surveillance overview"
+        >
+          <article
+            class="panel camera-panel live-monitoring-camera-panel"
+            aria-labelledby="live-monitoring-camera-title"
+          >
+            <header class="camera-panel-header">
+              <div class="camera-panel-heading">
+                <span class="live-status-dot" aria-hidden="true"></span>
+
+                <span class="live-status-label"> LIVE </span>
+
+                <span class="camera-heading-divider" aria-hidden="true"></span>
+
+                <h2
+                  class="camera-panel-title"
+                  id="live-monitoring-camera-title"
+                >
+                  Camera 01 - Main Corridor
+                </h2>
+              </div>
+
+              <div class="camera-panel-actions">
+                <span class="camera-ai-alert">
+                  <img
+                    class="camera-ai-alert-icon"
+                    src="assets/icons/dashboard/warning.svg"
+                    alt=""
+                    width="18"
+                    height="18"
+                  />
+
+                  <span> AI DETECTION ACTIVE </span>
+                </span>
+
+                <button
+                  class="camera-fullscreen-button camera-action-button"
+                  type="button"
+                  aria-label="Open camera feed in fullscreen"
+                >
+                  <img
+                    class="camera-fullscreen-icon"
+                    src="assets/icons/dashboard/fullscreen.svg"
+                    alt=""
+                    width="20"
+                    height="20"
+                  />
+                </button>
+                <button
+                  class="camera-action-button camera-capture-button"
+                  type="button"
+                  data-camera-capture
+                  aria-label="Capture current camera frame"
+                >
+                  <img
+                    class="camera-action-icon"
+                    src="assets/icons/dashboard/camera.svg"
+                    alt=""
+                    width="20"
+                    height="20"
+                  />
+                </button>
+              </div>
+            </header>
+            <div class="camera-feed-stage" data-stream-state="waiting">
+              <video
+                class="camera-feed-media"
+                id="live-monitoring-camera-feed"
+                autoplay
+                muted
+                playsinline
+                aria-label="Live feed from Camera 01"
+              >
+                Your browser does not support live video.
+              </video>
+
+              <div
+                class="camera-feed-empty"
+                id="live-monitoring-camera-status"
+                role="status"
+              >
+                Waiting for camera stream
+              </div>
+            </div>
+            <footer class="camera-feed-footer">
+              <div class="camera-feed-meta">
+                <span>CAM 01</span>
+
+                <span class="camera-feed-online-dot" aria-hidden="true"></span>
+
+                <span data-camera-meta="resolution">1080p</span>
+
+                <span class="camera-feed-separator" aria-hidden="true">
+                  •
+                </span>
+
+                <span data-camera-meta="frame-rate">30 FPS</span>
+              </div>
+
+              <time
+                class="camera-feed-timestamp"
+                data-live-datetime="full"
+                datetime="2026-08-29T16:30:00"
+              >
+                2026-08-29 16:30:00
+              </time>
+            </footer>
+          </article>
+
+          <article
+            class="panel robot-info-panel live-monitoring-robot-panel"
+            aria-labelledby="live-robot-status-title"
+          >
+            <header class="robot-info-header">
+              <h2 class="robot-info-title" id="live-robot-status-title">
+                Robot Status
+              </h2>
+            </header>
+
+            <dl class="robot-info-list">
+              <div class="robot-info-row">
+                <dt class="robot-info-label">
+                  <img
+                    class="robot-info-icon"
+                    src="assets/icons/dashboard/walking.svg"
+                    alt=""
+                    width="18"
+                    height="18"
+                  />
+
+                  <span>Current Mode</span>
+                </dt>
+
+                <dd class="robot-info-value robot-info-value-online">
+                  Walking
+                </dd>
+              </div>
+
+              <div class="robot-info-row">
+                <dt class="robot-info-label">
+                  <img
+                    class="robot-info-icon"
+                    src="assets/icons/dashboard/battery.svg"
+                    alt=""
+                    width="18"
+                    height="18"
+                  />
+
+                  <span>Robot Battery</span>
+                </dt>
+
+                <dd class="robot-info-value robot-info-battery-value">
+                  <span class="
+    battery-indicator
+    battery-indicator--horizontal
+" aria-hidden="true">
+                    <span
+                      class="battery-indicator__fill"
+                      style="--battery-level: 78%"
+                    ></span>
+                  </span>
+
+                  <span class="battery-indicator__value"> 78% </span>
+                </dd>
+              </div>
+
+              <div class="robot-info-row">
+                <dt class="robot-info-label">
+                  <img
+                    class="robot-info-icon"
+                    src="assets/icons/dashboard/battery.svg"
+                    alt=""
+                    width="18"
+                    height="18"
+                  />
+
+                  <span>Controller Battery</span>
+                </dt>
+
+                <dd class="robot-info-value robot-info-battery-value">
+                  <span class="
+    battery-indicator
+    battery-indicator--horizontal
+" aria-hidden="true">
+                    <span
+                      class="battery-indicator__fill"
+                      style="--battery-level: 62%"
+                    ></span>
+                  </span>
+
+                  <span class="battery-indicator__value"> 62% </span>
+                </dd>
+              </div>
+              <div class="robot-info-row">
+                <dt class="robot-info-label">
+                  <img
+                    class="robot-info-icon"
+                    src="assets/icons/dashboard/orientation.svg"
+                    alt=""
+                    width="18"
+                    height="18"
+                  />
+
+                  <span>Roll</span>
+                </dt>
+
+                <dd class="robot-info-value">1.2°</dd>
+              </div>
+
+              <div class="robot-info-row">
+                <dt class="robot-info-label">
+                  <img
+                    class="robot-info-icon"
+                    src="assets/icons/dashboard/orientation.svg"
+                    alt=""
+                    width="18"
+                    height="18"
+                  />
+
+                  <span>Pitch</span>
+                </dt>
+
+                <dd class="robot-info-value">-0.8°</dd>
+              </div>
+
+              <div class="robot-info-row">
+                <dt class="robot-info-label">
+                  <img
+                    class="robot-info-icon"
+                    src="assets/icons/dashboard/orientation.svg"
+                    alt=""
+                    width="18"
+                    height="18"
+                  />
+
+                  <span>Yaw</span>
+                </dt>
+
+                <dd class="robot-info-value">14.7°</dd>
+              </div>
+
+              <div class="robot-info-row">
+                <dt class="robot-info-label">
+                  <img
+                    class="robot-info-icon"
+                    src="assets/icons/dashboard/signal.svg"
+                    alt=""
+                    width="18"
+                    height="18"
+                  />
+
+                  <span>Communication Quality</span>
+                </dt>
+
+                <dd class="robot-info-value robot-info-value-online">92%</dd>
+              </div>
+              <div class="robot-info-row">
+                <dt class="robot-info-label">
+                  <img
+                    class="robot-info-icon"
+                    src="assets/icons/dashboard/ai-worker.svg"
+                    alt=""
+                    width="18"
+                    height="18"
+                  />
+
+                  <span>AI Worker Status</span>
+                </dt>
+
+                <dd class="robot-info-value robot-info-value-online">
+                  Model Inference Running
+                </dd>
+              </div>
+            </dl>
+          </article>
+
+          <article
+            class="panel latest-alert-panel live-monitoring-alert-panel"
+            data-severity="critical"
+            aria-labelledby="active-ai-alert-title"
+          >
+            <header class="latest-alert-header">
+              <img
+                class="latest-alert-header-icon"
+                src="assets/icons/dashboard/bell.svg"
+                alt=""
+                width="18"
+                height="18"
+              />
+
+              <h2 class="latest-alert-title" id="active-ai-alert-title">
+                ACTIVE AI ALERT
+              </h2>
+            </header>
+
+            <div class="latest-alert-content">
+              <img
+                class="latest-alert-warning-icon"
+                src="assets/icons/dashboard/warning.svg"
+                alt=""
+                width="58"
+                height="58"
+              />
+
+              <p class="latest-alert-message">
+                Possible firearm-like object detected
+              </p>
+
+              <p class="latest-alert-confidence">
+                Confidence:
+                <strong>89%</strong>
+              </p>
+
+              <p class="latest-alert-description">
+                Human verification required
+              </p>
+            </div>
+            <dl class="live-alert-meta">
+              <div class="live-alert-meta-row">
+                <dt class="live-alert-meta-label">
+                  <img
+                    class="live-alert-meta-icon"
+                    src="assets/icons/dashboard/clock.svg"
+                    alt=""
+                    width="16"
+                    height="16"
+                  />
+
+                  <span>Detected At</span>
+                </dt>
+
+                <dd class="live-alert-meta-value">
+                  <time datetime="2026-08-29T16:32:17"> 16:32:17 </time>
+                </dd>
+              </div>
+
+              <div class="live-alert-meta-row">
+                <dt class="live-alert-meta-label">
+                  <img
+                    class="live-alert-meta-icon"
+                    src="assets/icons/dashboard/location.svg"
+                    alt=""
+                    width="16"
+                    height="16"
+                  />
+
+                  <span>Location</span>
+                </dt>
+
+                <dd class="live-alert-meta-value">Main Corridor</dd>
+              </div>
+
+              <div class="live-alert-meta-row">
+                <dt class="live-alert-meta-label">
+                  <img
+                    class="live-alert-meta-icon"
+                    src="assets/icons/dashboard/camera.svg"
+                    alt=""
+                    width="16"
+                    height="16"
+                  />
+
+                  <span>Camera</span>
+                </dt>
+
+                <dd class="live-alert-meta-value">Camera 01</dd>
+              </div>
+            </dl>
+
+            <div class="latest-alert-actions">
+              <button class="latest-alert-review-button" type="button">
+                Review Alert
+              </button>
+            </div>
+          </article>
+        </section>
+        <section
+          class="live-monitoring-secondary-grid"
+          aria-label="Location sensors and feed controls"
+        >
+          <article
+            class="panel location-panel live-location-panel"
+            aria-labelledby="live-location-title"
+          >
+            <header class="panel-header">
+              <div class="panel-heading">
+                <img
+                  class="panel-icon"
+                  src="assets/icons/dashboard/location.svg"
+                  alt=""
+                  width="18"
+                  height="18"
+                />
+
+                <h2 class="panel-title" id="live-location-title">
+                  Location (GPS)
+                </h2>
+              </div>
+            </header>
+
+            <div class="location-panel-body">
+              <div
+                class="location-map-frame"
+                role="img"
+                aria-label="Satellite map showing the current robot location"
+              >
+                <!-- Live map will be connected later -->
+              </div>
+
+              <div class="location-details">
+                <dl class="location-data-list">
+                  <div class="location-data-row">
+                    <dt>GPS Status</dt>
+
+                    <dd class="location-data-value location-data-value-fixed">
+                      Fixed
+                    </dd>
+                  </div>
+
+                  <div class="location-data-row">
+                    <dt>Latitude</dt>
+
+                    <dd class="location-data-value">31.953912° N</dd>
+                  </div>
+
+                  <div class="location-data-row">
+                    <dt>Longitude</dt>
+
+                    <dd class="location-data-value">35.910583° E</dd>
+                  </div>
+
+                  <div class="location-data-row">
+                    <dt>Satellites</dt>
+
+                    <dd class="location-data-value">12</dd>
+                  </div>
+                </dl>
+
+                <button
+                  class="panel-outline-control location-map-button"
+                  type="button"
+                >
+                  <span>View on Map</span>
+                  <span aria-hidden="true">↗</span>
+                </button>
+              </div>
+            </div>
+          </article>
+
+          <article
+            class="panel obstacle-panel live-obstacle-panel"
+            aria-labelledby="live-obstacle-title"
+          >
+            <header class="panel-header">
+              <div class="panel-heading">
+                <img
+                  class="panel-icon"
+                  src="assets/icons/dashboard/obstacle.svg"
+                  alt=""
+                  width="18"
+                  height="18"
+                />
+
+                <h2 class="panel-title" id="live-obstacle-title">
+                  Obstacle Proximity (Ultrasonic)
+                </h2>
+              </div>
+            </header>
+
+            <div class="obstacle-panel-body">
+              <div class="obstacle-readings">
+                <div class="obstacle-reading" data-state="safe">
+                  <span class="obstacle-reading-title"> Front </span>
+
+                  <strong class="obstacle-distance"> 72 cm </strong>
+
+                  <div
+                    class="obstacle-gauge"
+                    role="meter"
+                    aria-label="Front obstacle distance"
+                    aria-valuemin="0"
+                    aria-valuemax="150"
+                    aria-valuenow="72"
+                    style="--proximity-angle: 86deg"
+                  >
+                    <span class="obstacle-gauge-status"> Safe </span>
+                  </div>
+                </div>
+
+                <div class="obstacle-reading" data-state="safe">
+                  <span class="obstacle-reading-title"> Left </span>
+
+                  <strong class="obstacle-distance"> 114 cm </strong>
+
+                  <div
+                    class="obstacle-gauge"
+                    role="meter"
+                    aria-label="Left obstacle distance"
+                    aria-valuemin="0"
+                    aria-valuemax="150"
+                    aria-valuenow="114"
+                    style="--proximity-angle: 137deg"
+                  >
+                    <span class="obstacle-gauge-status"> Safe </span>
+                  </div>
+                </div>
+
+                <div class="obstacle-reading" data-state="safe">
+                  <span class="obstacle-reading-title"> Right </span>
+
+                  <strong class="obstacle-distance"> 96 cm </strong>
+
+                  <div
+                    class="obstacle-gauge"
+                    role="meter"
+                    aria-label="Right obstacle distance"
+                    aria-valuemin="0"
+                    aria-valuemax="150"
+                    aria-valuenow="96"
+                    style="--proximity-angle: 115deg"
+                  >
+                    <span class="obstacle-gauge-status"> Safe </span>
+                  </div>
+                </div>
+              </div>
+
+              <p class="panel-outline-control obstacle-safe-distance">
+                <span>Min Safe Distance: 25 cm</span>
+
+                <span class="obstacle-information-icon" aria-hidden="true">
+                  i
+                </span>
+              </p>
+            </div>
+          </article>
+
+          <article
+            class="panel live-ai-status-panel"
+            aria-labelledby="live-ai-status-title"
+          >
+            <header class="panel-header">
+              <div class="panel-heading">
+                <img
+                  class="panel-icon"
+                  src="assets/icons/dashboard/ai-worker.svg"
+                  alt=""
+                  width="18"
+                  height="18"
+                />
+
+                <h2 class="panel-title" id="live-ai-status-title">AI Status</h2>
+              </div>
+            </header>
+
+            <dl class="robot-info-list">
+              <div class="robot-info-row">
+                <dt class="robot-info-label">
+                  <img
+                    class="robot-info-icon"
+                    src="assets/icons/dashboard/ai-worker.svg"
+                    alt=""
+                    width="18"
+                    height="18"
+                  />
+
+                  <span>AI Model</span>
+                </dt>
+
+                <dd class="robot-info-value robot-info-value-online">
+                  Running
+                </dd>
+              </div>
+
+              <div class="robot-info-row">
+                <dt class="robot-info-label">
+                  <img
+                    class="robot-info-icon"
+                    src="assets/icons/dashboard/ai-worker.svg"
+                    alt=""
+                    width="18"
+                    height="18"
+                  />
+
+                  <span>Inference Engine</span>
+                </dt>
+
+                <dd class="robot-info-value robot-info-value-online">Active</dd>
+              </div>
+
+              <div class="robot-info-row">
+                <dt class="robot-info-label">
+                  <img
+                    class="robot-info-icon"
+                    src="assets/icons/dashboard/clock.svg"
+                    alt=""
+                    width="18"
+                    height="18"
+                  />
+
+                  <span>Processing Time</span>
+                </dt>
+
+                <dd class="robot-info-value">128 ms</dd>
+              </div>
+
+              <div class="robot-info-row">
+                <dt class="robot-info-label">
+                  <img
+                    class="robot-info-icon"
+                    src="assets/icons/dashboard/camera.svg"
+                    alt=""
+                    width="18"
+                    height="18"
+                  />
+
+                  <span>Objects Detected</span>
+                </dt>
+
+                <dd class="robot-info-value">1</dd>
+              </div>
+            </dl>
+
+            <button
+              class="panel-outline-control live-ai-details-button"
+              type="button"
+            >
+              View Inference Details
+            </button>
+          </article>
+
+          <article
+            class="panel live-feed-controls-panel"
+            aria-labelledby="live-feed-controls-title"
+          >
+            <header class="panel-header">
+              <div class="panel-heading">
+                <img
+                  class="panel-icon"
+                  src="assets/icons/dashboard/camera.svg"
+                  alt=""
+                  width="18"
+                  height="18"
+                />
+
+                <h2 class="panel-title" id="live-feed-controls-title">
+                  Live Feed Controls
+                </h2>
+              </div>
+            </header>
+
+            <form class="live-feed-controls-form">
+              <div class="live-feed-control">
+                <label for="live-camera-select"> Camera </label>
+
+                <select
+                  class="live-feed-select"
+                  id="live-camera-select"
+                  name="camera"
+                >
+                  <option value="camera-01">Camera 01</option>
+                </select>
+              </div>
+
+              <div class="live-feed-control">
+                <label for="live-resolution-select"> Resolution </label>
+
+                <select
+                  class="live-feed-select"
+                  id="live-resolution-select"
+                  name="resolution"
+                >
+                  <option value="720p">720p</option>
+
+                  <option value="1080p" selected>1080p</option>
+                </select>
+              </div>
+
+              <div class="live-feed-control">
+                <label for="live-frame-rate-select"> Frame Rate </label>
+
+                <select
+                  class="live-feed-select"
+                  id="live-frame-rate-select"
+                  name="frameRate"
+                >
+                  <option value="15">15 FPS</option>
+
+                  <option value="30" selected>30 FPS</option>
+
+                  <option value="60">60 FPS</option>
+                </select>
+              </div>
+
+              <button
+                class="panel-outline-control live-stream-toggle-button"
+                type="button"
+                data-stream-toggle
+                data-stream-state="active"
+              >
+                <span class="live-stream-stop-icon" aria-hidden="true"></span>
+
+                <span data-stream-toggle-label> Stop Stream </span>
+              </button>
+            </form>
+          </article>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

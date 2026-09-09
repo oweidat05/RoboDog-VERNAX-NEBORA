@@ -1,0 +1,143 @@
+[data-health-state] {
+  --health-color: #8fa0b6;
+
+  --health-soft:
+    rgba(143, 160, 182, 0.1);
+
+  --health-border:
+    rgba(143, 160, 182, 0.45);
+
+  --health-glow:
+    rgba(143, 160, 182, 0.24);
+}
+
+[data-health-state="info"] {
+  --health-color: #31a1ec;
+
+  --health-soft:
+    rgba(49, 161, 236, 0.12);
+
+  --health-border:
+    rgba(49, 161, 236, 0.48);
+
+  --health-glow:
+    rgba(49, 161, 236, 0.3);
+}
+
+[data-health-state="online"],
+[data-health-state="recovery"] {
+  --health-color: #20d866;
+
+  --health-soft:
+    rgba(32, 216, 102, 0.1);
+
+  --health-border:
+    rgba(32, 216, 102, 0.48);
+
+  --health-glow:
+    rgba(32, 216, 102, 0.28);
+}
+
+[data-health-state="degraded"],
+[data-health-state="warning"] {
+  --health-color: #f08a2b;
+
+  --health-soft:
+    rgba(240, 138, 43, 0.11);
+
+  --health-border:
+    rgba(240, 138, 43, 0.5);
+
+  --health-glow:
+    rgba(240, 138, 43, 0.28);
+}
+
+[data-health-state="offline"],
+[data-health-state="fault"] {
+  --health-color: #ef3340;
+
+  --health-soft:
+    rgba(239, 51, 64, 0.11);
+
+  --health-border:
+    rgba(239, 51, 64, 0.52);
+
+  --health-glow:
+    rgba(239, 51, 64, 0.28);
+}
+
+[data-health-state="healthy"],
+[data-health-state="good"] {
+  --health-color: #19d3e6;
+
+  --health-soft:
+    rgba(25, 211, 230, 0.11);
+
+  --health-border:
+    rgba(25, 211, 230, 0.5);
+
+  --health-glow:
+    rgba(25, 211, 230, 0.28);
+}
+
+[data-health-state="no-data"],
+[data-health-state="unknown"] {
+  --health-color: #708197;
+
+  --health-soft:
+    rgba(112, 129, 151, 0.1);
+
+  --health-border:
+    rgba(112, 129, 151, 0.42);
+
+  --health-glow:
+    rgba(112, 129, 151, 0.2);
+}
+
+.health-state-text {
+  color: var(--health-color);
+}
+
+.health-state-dot {
+  width: 8px;
+  height: 8px;
+
+  display: inline-block;
+  flex-shrink: 0;
+
+  border-radius: 50%;
+
+  background-color:
+    var(--health-color);
+
+  box-shadow:
+    0 0 8px
+    var(--health-glow);
+}
+
+.health-state-badge {
+  min-height: 22px;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  padding: 0 8px;
+
+  border:
+    1px solid
+    var(--health-border);
+
+  border-radius: 4px;
+
+  background-color:
+    var(--health-soft);
+
+  color:
+    var(--health-color);
+
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}

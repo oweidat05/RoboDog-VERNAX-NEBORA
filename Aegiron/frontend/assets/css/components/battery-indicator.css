@@ -1,0 +1,89 @@
+.battery-indicator {
+    --battery-color: #20d866;
+    --battery-track-color:
+        rgba(38, 72, 114, 0.46);
+
+    display: block;
+}
+
+.battery-indicator--horizontal {
+    width: 48px;
+    height: 5px;
+
+    overflow: hidden;
+
+    border-radius: 999px;
+
+    background-color:
+        var(--battery-track-color);
+}
+
+.battery-indicator__fill {
+    display: block;
+
+    background-color:
+        var(--battery-color);
+
+    box-shadow:
+        0 0 6px
+        rgba(32, 216, 102, 0.5);
+}
+
+.battery-indicator--horizontal
+.battery-indicator__fill {
+    width: var(--battery-level);
+    height: 100%;
+
+    border-radius: inherit;
+}
+
+.battery-indicator__value {
+    width: 28px;
+
+    text-align: right;
+}
+.battery-indicator--vertical {
+    position: relative;
+
+    width: 22px;
+    height: 38px;
+    flex: 0 0 22px;
+
+    display: flex;
+    align-items: flex-end;
+
+    padding: 3px;
+
+    border: 2px solid #64778d;
+    border-radius: 3px;
+
+    background-color:
+        var(--battery-track-color);
+
+    box-sizing: border-box;
+}
+
+.battery-indicator--vertical::before {
+    content: "";
+
+    position: absolute;
+    top: -5px;
+    left: 50%;
+
+    width: 8px;
+    height: 3px;
+
+    border-radius: 1px 1px 0 0;
+
+    background-color: #64778d;
+
+    transform: translateX(-50%);
+}
+
+.battery-indicator--vertical
+.battery-indicator__fill {
+    width: 100%;
+    height: var(--battery-level);
+
+    border-radius: 1px;
+}

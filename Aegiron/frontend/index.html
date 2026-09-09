@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0"
+    />
+    <title>AEGIRON | Login</title>
+
+    <link rel="stylesheet" href="assets/css/base.css" />
+    <link rel="stylesheet" href="assets/css/pages/login.css" />
+    <script src="assets/js/pages/login.js" defer></script>
+  </head>
+  <body>
+    <main class="login-page">
+      <div class="login-shell">
+        <section class="brand-panel" aria-label="AEGIRON platform introduction">
+          <header class="brand-header">
+            <img
+              class="brand-symbol"
+              src="assets/images/logo/aegiron-brand-mark.png"
+              alt=""
+              width="180"
+              height="110"
+            />
+            <h1 class="brand-name">
+              <img
+                class="brand-wordmark"
+                src="assets/images/logo/aegiron-wordmark.png"
+                alt="AEGIRON"
+                width="250"
+                height="55"
+              />
+            </h1>
+            <p class="brand-tagline">
+              SMART QUADRUPED
+              <br />
+              SURVEILLANCE PLATFORM
+            </p>
+          </header>
+          <img
+            class="robot-visual"
+            src="assets/images/robot/aegiron-robot-outline.png"
+            alt="Blueprint illustration of the AEGIRON quadruped robot"
+            width="390"
+            height="325"
+          />
+          <ul class="feature-list" aria-label="Platform features">
+            <li class="feature-item">
+              <span class="feature-icon" aria-hidden="true">
+                <img
+                  class="feature-icon"
+                  src="assets/icons/features/secure.svg"
+                  alt=""
+                  width="28"
+                  height="28"
+                />
+              </span>
+              <span>Secure</span>
+            </li>
+            <li class="feature-item">
+              <span class="feature-icon" aria-hidden="true">
+                <img
+                  class="feature-icon"
+                  src="assets/icons/features/intelligent.svg"
+                  alt=""
+                  width="28"
+                  height="28"
+                />
+              </span>
+              <span>Intelligent</span>
+            </li>
+            <li class="feature-item">
+              <span class="feature-icon" aria-hidden="true">
+                <img
+                  class="feature-icon"
+                  src="assets/icons/features/autonomous.svg"
+                  alt=""
+                  width="28"
+                  height="28"
+                />
+              </span>
+              <span>Autonomous</span>
+            </li>
+            <li class="feature-item">
+              <span class="feature-icon" aria-hidden="true">
+                <img
+                  class="feature-icon"
+                  src="assets/icons/features/connected.svg"
+                  alt=""
+                  width="28"
+                  height="28"
+                />
+              </span>
+              <span>Connected</span>
+            </li>
+          </ul>
+        </section>
+        <section class="login-panel" aria-labelledby="login-title">
+          <header class="login-header">
+            <h2 class="login-title" id="login-title">Welcome Back</h2>
+            <p class="login-subtitle">
+              Sign in to access your AEGIRON platform
+            </p>
+          </header>
+          <form class="login-form" id="operator-login-form">
+            <div class="form-field">
+              <label class="form-label" for="operator-identity">
+                Username or Email
+              </label>
+              <div class="input-control">
+                <img
+                  class="input-icon"
+                  src="assets/icons/login/user.svg"
+                  alt=""
+                  width="20"
+                  height="20"
+                />
+                <input
+                  class="form-input"
+                  type="text"
+                  id="operator-identity"
+                  name="identity"
+                  placeholder="Enter username or email"
+                  autocomplete="username"
+                  required
+                />
+              </div>
+            </div>
+            <div class="form-field password-field">
+              <label class="form-label" for="operator-password">
+                Password
+              </label>
+
+              <div class="input-control">
+                <img
+                  class="input-icon"
+                  src="assets/icons/login/lock.svg"
+                  alt=""
+                  width="20"
+                  height="20"
+                />
+                <input
+                  class="form-input"
+                  type="password"
+                  id="operator-password"
+                  name="password"
+                  placeholder="Enter your password"
+                  autocomplete="current-password"
+                  required
+                />
+
+                <button
+                  class="password-toggle"
+                  type="button"
+                  aria-label="Show password"
+                  aria-controls="operator-password"
+                  
+                >
+                  <img
+                    class="password-toggle-icon"
+                    src="assets/icons/login/eye.svg"
+                    alt=""
+                    width="20"
+                    height="20"
+                  />
+                </button>
+              </div>
+            </div>
+            <button class="forgot-password" type="button">
+              Forgot password?
+            </button>
+            <button class="login-button" type="submit">
+              <img
+                class="login-button-icon"
+                src="assets/icons/login/login-arrow.svg"
+                alt=""
+                width="22"
+                height="22"
+              />
+
+              <span>Login</span>
+            </button>
+           
+          </form>
+          <aside
+    class="security-notice"
+    aria-label="Connection security status"
+>
+    <span class="security-status-dot" aria-hidden="true"></span>
+
+    <img
+        class="security-notice-icon"
+        src="assets/icons/login/secure-lock.svg"
+        alt=""
+        width="22"
+        height="22"
+    >
+
+    <div class="security-notice-text">
+        <p class="security-notice-title">
+            Secure operator access
+        </p>
+
+        <p class="security-notice-description">
+            All connections are encrypted and monitored
+        </p>
+    </div>
+</aside>
+        </section>
+      </div>
+      <footer class="login-footer">
+    <p>
+        &copy; 2025 AEGIRON Robotics. All rights reserved.
+    </p>
+</footer>
+    </main>
+  </body>
+</html>

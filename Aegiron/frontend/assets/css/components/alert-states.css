@@ -1,0 +1,208 @@
+.recent-alert-item,
+.alerts-table tbody tr {
+    --alert-color: #8fa0b6;
+    --alert-soft:
+        rgba(143, 160, 182, 0.1);
+}
+
+.recent-alert-item[
+    data-severity="critical"
+],
+.alerts-table tbody
+tr[data-severity="critical"] {
+    --alert-color: #ef3340;
+    --alert-soft:
+        rgba(239, 51, 64, 0.1);
+}
+
+.recent-alert-item[
+    data-severity="warning"
+],
+.alerts-table tbody
+tr[data-severity="warning"] {
+    --alert-color: #f08a2b;
+    --alert-soft:
+        rgba(240, 138, 43, 0.1);
+}
+
+.recent-alert-item[
+    data-severity="caution"
+],
+.alerts-table tbody
+tr[data-severity="caution"] {
+    --alert-color: #f2c230;
+    --alert-soft:
+        rgba(242, 194, 48, 0.1);
+}
+
+.alerts-table tbody
+tr[data-severity="success"] {
+    --alert-color: #20d866;
+    --alert-soft:
+        rgba(32, 216, 102, 0.09);
+}
+
+.alerts-table tbody
+tr[data-severity="neutral"] {
+    --alert-color: #8fa0b6;
+    --alert-soft:
+        rgba(143, 160, 182, 0.1);
+}
+
+.recent-alert-item,
+.alerts-status-badge,
+.alert-status-badge {
+    --status-color: #8fa0b6;
+    --status-soft:
+        rgba(143, 160, 182, 0.1);
+}
+
+.recent-alert-item[
+    data-review-status="unverified"
+],
+.alert-status-badge[
+    data-status="pending"
+],
+.alert-status-badge[
+    data-review-status="unverified"
+],
+.alert-status-badge[
+    data-review-status="pending"
+] {
+    --status-color: #ef3340;
+    --status-soft:
+        rgba(239, 51, 64, 0.1);
+}
+
+.recent-alert-item[
+    data-review-status="under-review"
+],
+.alert-status-badge[
+    data-status="under-review"
+],
+.alert-status-badge[
+    data-review-status="under-review"
+] {
+    --status-color: #f08a2b;
+    --status-soft:
+        rgba(240, 138, 43, 0.1);
+}
+
+.recent-alert-item[
+    data-review-status="verified"
+],
+.alert-status-badge[
+    data-status="verified"
+],
+.alert-status-badge[
+    data-review-status="verified"
+] {
+    --status-color: #20d866;
+    --status-soft:
+        rgba(32, 216, 102, 0.09);
+}
+
+.recent-alert-item[
+    data-review-status="false-positive"
+],
+.alert-status-badge[
+    data-status="false-positive"
+],
+.alert-status-badge[
+    data-review-status="false-positive"
+] {
+    --status-color: #8fa0b6;
+    --status-soft:
+        rgba(143, 160, 182, 0.1);
+}
+
+.recent-alert-warning-icon,
+.alerts-row-severity {
+    width: 17px;
+    height: 16px;
+
+    display: grid;
+    place-items: center;
+
+    padding-top: 3px;
+
+    background-color:
+        var(--alert-color);
+
+    color: rgba(3, 12, 23, 0.96);
+
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 1;
+
+    clip-path:
+        polygon(
+            50% 0,
+            100% 100%,
+            0 100%
+        );
+}
+
+.alerts-table
+tr[data-severity="success"]
+.alerts-row-severity {
+    width: 18px;
+    height: 18px;
+    padding: 0;
+
+    clip-path:
+        polygon(
+            50% 0,
+            92% 18%,
+            86% 68%,
+            50% 100%,
+            14% 68%,
+            8% 18%
+        );
+}
+
+.alerts-table
+tr[data-severity="neutral"]
+.alerts-row-severity {
+    width: 18px;
+    height: 18px;
+    padding: 0;
+
+    border:
+        1.5px solid var(--alert-color);
+
+    border-radius: 50%;
+
+    background-color:
+        var(--alert-soft);
+
+    color: var(--alert-color);
+
+    font-size: 12px;
+
+    clip-path: none;
+}
+
+.recent-alert-status,
+.alerts-status-badge {
+    min-height: 22px;
+
+    display: inline-grid;
+    place-items: center;
+
+    padding: 0 7px;
+
+    border:
+        1px solid var(--status-color);
+
+    border-radius: 999px;
+
+    background-color:
+        var(--status-soft);
+
+    color: var(--status-color);
+
+    font-size: 9px;
+    line-height: 1;
+    white-space: nowrap;
+}

@@ -1,0 +1,1404 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <title>AEGIRON | Main Dashboard</title>
+<link
+    rel="icon"
+    type="image/png"
+    href="assets/images/logo/aegiron-brand-mark.png"
+/>
+   <link
+    rel="stylesheet"
+    href="assets/css/base.css"
+/>
+
+<link
+    rel="stylesheet"
+    href="assets/css/layouts/app-shell.css"
+/>
+
+<link
+    rel="stylesheet"
+    href="assets/css/components/sidebar.css"
+/>
+
+<link
+    rel="stylesheet"
+    href="assets/css/components/page-header.css"
+/>
+
+<link
+    rel="stylesheet"
+    href="assets/css/components/status-card.css"
+/>
+
+<link
+    rel="stylesheet"
+    href="assets/css/components/panel.css"
+/>
+<link
+    rel="stylesheet"
+    href="assets/css/components/robot-info.css"
+/>
+<link
+  rel="stylesheet"
+  href="assets/css/components/location-panel.css"
+/>
+<link
+  rel="stylesheet"
+  href="assets/css/components/obstacle-panel.css"
+/>
+
+
+<link
+    rel="stylesheet"
+    href="assets/css/components/camera-feed.css"
+/>
+<link
+    rel="stylesheet"
+    href="assets/css/components/alert-panel.css"
+/>
+<link
+    rel="stylesheet"
+    href="assets/css/components/alert-states.css"
+/>
+<link
+    rel="stylesheet"
+    href="assets/css/components/metric-card.css"
+/>
+<link
+    rel="stylesheet"
+    href="assets/css/components/chart.css"
+/>
+<link
+    rel="stylesheet"
+    href="assets/css/components/battery-indicator.css"
+/>
+
+<link
+    rel="stylesheet"
+    href="assets/css/components/progress-ring.css"
+/>
+<link
+    rel="stylesheet"
+    href="assets/css/pages/dashboard.css"
+/>
+
+ 
+<script
+    src="assets/js/components/sidebar.js"
+    defer
+></script>
+<script
+    src="assets/js/components/component-loader.js"
+    defer
+></script>
+
+
+<script
+    src="assets/js/components/live-datetime.js"
+    defer
+></script>
+<script
+    src="assets/js/components/camera-feed.js"
+    defer
+></script>
+
+<script
+    src="assets/js/pages/dashboard.js"
+    defer
+></script>
+
+</head>
+
+<body>
+    <div class="app-layout">
+      <aside
+     class="sidebar"
+    data-sidebar-container
+    data-component-src="components/sidebar.html"
+    data-component-name="sidebar"
+></aside>
+        
+        <main class="app-main">
+            <header class="page-header">
+                <div class="page-heading">
+                    <h1 class="page-title">
+                        Main Dashboard
+                    </h1>
+                    <p class="page-subtitle">
+                        Welcome back, Operator
+                    </p>
+    </div>
+    <div class="system-meta"
+    data-system-meta-container
+    data-component-src="components/system-meta.html"
+    data-component-name="system-meta">
+        
+</div>
+    </header>
+    <section
+    class="status-overview"
+    aria-label="System status overview"
+>
+<article class="status-card"
+data-status="online">
+    <div class="status-card-icon-wrapper" aria-hidden="true"> 
+         <img
+            class="status-card-icon status-card-robot-icon"
+            src="assets/images/logo/aegiron-brand-mark.png"
+            alt=""
+            width="52"
+            height="32"
+        />
+    </div>
+     <div class="status-card-content">
+        <h2 class="status-card-title">
+            Robot Status
+        </h2>
+
+        <p class="status-card-state">
+            Online
+        </p>
+
+        <p class="status-card-description">
+            All Systems Operational
+        </p>
+    </div>
+
+    <span
+        class="status-card-indicator"
+        aria-hidden="true"
+    ></span>
+</article>
+<article class="status-card"
+data-status="online">
+    <div class="status-card-icon-wrapper" aria-hidden="true">
+        <img
+            class="status-card-icon"
+            src="assets/icons/dashboard/camera.svg"
+            alt=""
+            width="30"
+            height="30"
+        />
+    </div>
+
+    <div class="status-card-content"
+    data-status="online">
+        <h2 class="status-card-title">
+            Camera Status
+        </h2>
+
+        <p class="status-card-state">
+            Online
+        </p>
+
+        <p class="status-card-description">
+            Stream Active
+        </p>
+    </div>
+
+    <span
+        class="status-card-indicator"
+        aria-hidden="true"
+    ></span>
+</article>
+
+<article class="status-card"
+ data-status="online">
+    <div class="status-card-icon-wrapper" aria-hidden="true">
+        <img
+            class="status-card-icon"
+            src="assets/icons/dashboard/ai-worker.svg"
+            alt=""
+            width="30"
+            height="30"
+        />
+    </div>
+
+    <div class="status-card-content">
+        <h2 class="status-card-title">
+            AI Worker Status
+        </h2>
+
+        <p class="status-card-state">
+            Online
+        </p>
+
+        <p class="status-card-description">
+            Model Inference Running
+        </p>
+    </div>
+
+    <span
+        class="status-card-indicator"
+        aria-hidden="true"
+    ></span>
+</article>
+
+<article class="status-card"
+ data-status="online">
+    <div class="status-card-icon-wrapper" aria-hidden="true">
+        <img
+            class="status-card-icon"
+            src="assets/icons/dashboard/controller.svg"
+            alt=""
+            width="30"
+            height="30"
+        />
+    </div>
+
+    <div class="status-card-content">
+        <h2 class="status-card-title">
+            Controller Status
+        </h2>
+
+        <p class="status-card-state">
+            Online
+        </p>
+
+        <p class="status-card-description">
+            Connected
+        </p>
+    </div>
+
+    <span
+        class="status-card-indicator"
+        aria-hidden="true"
+    ></span>
+</article>
+</section>
+<section
+    class="dashboard-primary-grid"
+    aria-label="Live monitoring and robot information"
+>
+<article
+    class="camera-panel"
+    aria-labelledby="live-camera-title"
+>
+    <header class="camera-panel-header">
+        <div class="camera-panel-heading">
+            <span
+                class="camera-live-dot"
+                aria-hidden="true"
+            ></span>
+
+            <span class="camera-live-label">
+                LIVE
+            </span>
+
+            <h2
+                class="camera-panel-title"
+                id="live-camera-title"
+            >
+                Live Camera Feed
+            </h2>
+        </div>
+
+        <div class="camera-panel-actions">
+            <span class="camera-ai-alert">
+                <img
+                    class="camera-ai-alert-icon"
+                    src="assets/icons/dashboard/warning.svg"
+                    alt=""
+                    width="18"
+                    height="18"
+                />
+
+                <span>AI ALERT</span>
+            </span>
+
+            <button
+                class="camera-fullscreen-button
+                camera-action-button"
+                type="button"
+                aria-label="Open camera feed in fullscreen"
+            >
+                <img
+                    class="camera-fullscreen-icon"
+                    src="assets/icons/dashboard/fullscreen.svg"
+                    alt=""
+                    width="20"
+                    height="20"
+                />
+            </button>
+        </div>
+    </header>
+    <div class="camera-feed-stage"
+    data-stream-state="waiting">
+    <video
+        class="camera-feed-media"
+        id="live-camera-feed"
+        autoplay
+        muted
+        playsinline
+        aria-label="Live feed from camera CAM 01"
+    >
+        Your browser does not support live video.
+    </video>
+
+    <div
+        class="camera-feed-empty"
+        id="camera-feed-status"
+        role="status"
+    >
+        Waiting for camera stream
+    </div>
+</div>
+<footer class="camera-feed-footer">
+  <div class="camera-feed-meta">
+    <span>CAM 01</span>
+
+    <span
+      class="camera-feed-online-dot"
+      aria-hidden="true"
+    ></span>
+
+    <span data-camera-meta="resolution">1080p</span>
+
+    <span
+      class="camera-feed-separator"
+      aria-hidden="true"
+    >
+      •
+    </span>
+
+    <span data-camera-meta="frame-rate">30 FPS</span>
+  </div>
+
+  <time
+    class="camera-feed-timestamp"
+    id="camera-feed-timestamp"
+    data-live-datetime="full"
+    datetime="2025-05-20T14:32:18"
+  >
+    2025-05-20 14:32:18
+  </time>
+</footer>
+</article>
+<article
+  class="robot-info-panel"
+  aria-labelledby="robot-info-title"
+>
+  <header class="robot-info-header">
+    <h2
+      class="robot-info-title"
+      id="robot-info-title"
+    >
+      Robot Information
+    </h2>
+  </header>
+
+  <dl class="robot-info-list">
+    <div class="robot-info-row">
+      <dt class="robot-info-label">
+        <img
+          class="robot-info-icon"
+          src="assets/icons/dashboard/walking.svg"
+          alt=""
+          width="18"
+          height="18"
+        />
+
+        <span>Current Mode</span>
+        
+      </dt>
+      
+
+      <dd class="robot-info-value robot-info-value-online">
+        Walking
+      </dd>
+      
+    </div>
+    <div class="robot-info-row">
+  <dt class="robot-info-label">
+    <img
+      class="robot-info-icon"
+      src="assets/icons/dashboard/battery.svg"
+      alt=""
+      width="18"
+      height="18"
+    />
+
+    <span>Robot Battery</span>
+  </dt>
+
+  <dd class="robot-info-value robot-info-battery-value">
+    <span
+      class="
+    battery-indicator
+    battery-indicator--horizontal
+"
+      aria-hidden="true"
+    >
+      <span
+        class="battery-indicator__fill"
+        style="--battery-level: 78%"
+      ></span>
+    </span>
+
+    <span class="battery-indicator__value">78%</span>
+  </dd>
+</div>
+
+<div class="robot-info-row">
+  <dt class="robot-info-label">
+    <img
+      class="robot-info-icon"
+      src="assets/icons/dashboard/battery.svg"
+      alt=""
+      width="18"
+      height="18"
+    />
+
+    <span>Controller Battery</span>
+  </dt>
+
+  <dd class="robot-info-value robot-info-battery-value">
+    <span
+      class="
+    battery-indicator
+    battery-indicator--horizontal
+"
+      aria-hidden="true"
+    >
+      <span
+        class="battery-indicator__fill"
+        style="--battery-level: 62%"
+      ></span>
+    </span>
+
+    <span class="battery-indicator__value">62%</span>
+  </dd>
+</div>
+<div class="robot-info-row">
+  <dt class="robot-info-label">
+    <img
+      class="robot-info-icon"
+      src="assets/icons/dashboard/orientation.svg"
+      alt=""
+      width="18"
+      height="18"
+    />
+
+    <span>Roll</span>
+  </dt>
+
+  <dd class="robot-info-value">
+    1.2°
+  </dd>
+</div>
+
+<div class="robot-info-row">
+  <dt class="robot-info-label">
+    <img
+      class="robot-info-icon"
+      src="assets/icons/dashboard/orientation.svg"
+      alt=""
+      width="18"
+      height="18"
+    />
+
+    <span>Pitch</span>
+  </dt>
+
+  <dd class="robot-info-value">
+    -0.8°
+  </dd>
+</div>
+
+<div class="robot-info-row">
+  <dt class="robot-info-label">
+    <img
+      class="robot-info-icon"
+      src="assets/icons/dashboard/orientation.svg"
+      alt=""
+      width="18"
+      height="18"
+    />
+
+    <span>Yaw</span>
+  </dt>
+
+  <dd class="robot-info-value">
+    14.7°
+  </dd>
+</div>
+<div class="robot-info-row">
+  <dt class="robot-info-label">
+    <img
+      class="robot-info-icon"
+      src="assets/icons/dashboard/signal.svg"
+      alt=""
+      width="18"
+      height="18"
+    />
+
+    <span>Communication Quality</span>
+  </dt>
+
+  <dd class="robot-info-value robot-info-value-online">
+    92%
+  </dd>
+</div>
+
+<div class="robot-info-row">
+  <dt class="robot-info-label">
+    <img
+      class="robot-info-icon"
+      src="assets/icons/dashboard/clock.svg"
+      alt=""
+      width="18"
+      height="18"
+    />
+
+    <span>Last Update</span>
+  </dt>
+
+  <dd class="robot-info-value">
+    <time
+      id="robot-last-update"
+      datetime="2025-05-20T14:32:18"
+    >
+      14:32:18 (Now)
+    </time>
+  </dd>
+</div>
+  </dl>
+</article>
+<article
+  class="latest-alert-panel"
+  data-severity="critical"
+  aria-labelledby="latest-alert-title"
+>
+  <header class="latest-alert-header">
+    <img
+      class="latest-alert-header-icon"
+      src="assets/icons/dashboard/bell.svg"
+      alt=""
+      width="18"
+      height="18"
+    />
+
+    <h2
+      class="latest-alert-title"
+      id="latest-alert-title"
+    >
+      Latest AI Alert
+    </h2>
+  </header>
+  <div class="latest-alert-content">
+  <img
+    class="latest-alert-warning-icon"
+    src="assets/icons/dashboard/critical-alert.svg"
+    alt=""
+    width="58"
+    height="58"
+  />
+
+  <h3 class="latest-alert-message">
+    Possible firearm-like object detected
+  </h3>
+
+  <p class="latest-alert-confidence">
+    Confidence:
+
+    <strong id="latest-alert-confidence">
+      89%
+    </strong>
+  </p>
+
+  <p class="latest-alert-description">
+    Human verification required
+  </p>
+
+  <div class="latest-alert-actions">
+    <a
+      class="latest-alert-details-link"
+      href="detection-details.html?alertId=ALT-2025-0520-0128"
+    >
+      <span>View Detection Details</span>
+      <span aria-hidden="true">›</span>
+    </a>
+
+    <button
+      class="latest-alert-review-button"
+      type="button"
+    >
+      Review Alert
+    </button>
+  </div>
+</div>
+</article>
+</section>
+<section
+  class="dashboard-card-grid dashboard-secondary-grid"
+  aria-label="Recent alerts and telemetry overview"
+>
+  <article
+    class="panel recent-alerts-panel"
+    aria-labelledby="recent-alerts-title"
+  >
+    <header class="panel-header">
+      <div class="panel-heading">
+        <img
+          class="panel-icon"
+          src="assets/icons/dashboard/bell.svg"
+          alt=""
+          width="18"
+          height="18"
+        />
+
+        <h2
+          class="panel-title"
+          id="recent-alerts-title"
+        >
+          Recent Alerts
+        </h2>
+      </div>
+
+      <a
+        class="recent-alerts-view-all"
+        href="alerts.html"
+      >
+        View All
+      </a>
+    </header>
+    <ul
+  class="recent-alerts-list"
+  aria-label="Three most recent alerts"
+>
+  <li
+    class="recent-alert-item"
+    data-severity="critical"
+    data-review-status="unverified"
+  >
+    <span
+      class="recent-alert-warning-icon"
+      aria-hidden="true"
+    >
+      !
+    </span>
+
+    <p class="recent-alert-message">
+      Possible firearm-like object detected
+    </p>
+
+    <time
+      class="recent-alert-time"
+      datetime="2025-05-20T14:32:10"
+    >
+      2025-05-20 14:32:10
+    </time>
+
+    <span class="recent-alert-status">
+      Unverified
+    </span>
+  </li>
+
+<li
+  class="recent-alert-item"
+  data-severity="warning"
+  data-review-status="under-review"
+>
+  <span
+    class="recent-alert-warning-icon"
+    aria-hidden="true"
+  >
+    !
+  </span>
+
+  <p class="recent-alert-message">
+    Person detected in restricted area
+  </p>
+
+  <time
+    class="recent-alert-time"
+    datetime="2025-05-20T14:28:45"
+  >
+    2025-05-20 14:28:45
+  </time>
+
+  <span class="recent-alert-status">
+    Under Review
+  </span>
+</li>
+
+<li
+  class="recent-alert-item"
+  data-severity="caution"
+  data-review-status="verified"
+>
+  <span
+    class="recent-alert-warning-icon"
+    aria-hidden="true"
+  >
+    !
+  </span>
+
+  <p class="recent-alert-message">
+    Motion detected in low-visibility area
+  </p>
+
+  <time
+    class="recent-alert-time"
+    datetime="2025-05-20T14:25:12"
+  >
+    2025-05-20 14:25:12
+  </time>
+
+  <span class="recent-alert-status">
+    Verified
+  </span>
+</li>
+    </ul>
+  </article>
+
+  <article
+    class="panel telemetry-overview-panel"
+    aria-labelledby="telemetry-overview-title"
+  >
+    <header class="panel-header">
+      <h2
+        class="panel-title"
+        id="telemetry-overview-title"
+      >
+        Telemetry Overview
+      </h2>
+    </header>
+    <div class="telemetry-overview-grid">
+  <section
+    class="telemetry-metric-card  "
+    aria-labelledby="robot-battery-title"
+  >
+    <h3
+      class="telemetry-metric-title"
+      id="robot-battery-title"
+    >
+      Robot Battery
+    </h3>
+
+    <div
+      class="
+    progress-ring
+    progress-ring--arc
+    telemetry-gauge
+"
+      role="meter"
+      aria-label="Robot battery level"
+      aria-valuemin="0"
+      aria-valuemax="100"
+      aria-valuenow="78"
+      aria-valuetext="78 percent remaining"
+      style="
+        --gauge-progress: 58.5%;
+        --gauge-color: #20d866;
+      "
+    >
+      <div class="
+    progress-ring__content
+    telemetry-gauge-content
+">
+        <strong class="
+    progress-ring__value
+    telemetry-gauge-value
+">
+          78%
+        </strong>
+
+        <span class="
+    progress-ring__label
+    telemetry-gauge-label
+">
+          Remaining
+        </span>
+      </div>
+    </div>
+  </section>
+  <section
+  class="telemetry-metric-card"
+  aria-labelledby="controller-battery-title"
+>
+  <h3
+    class="telemetry-metric-title"
+    id="controller-battery-title"
+  >
+    Controller Battery
+  </h3>
+
+  <div
+    class="
+    progress-ring
+    progress-ring--arc
+    telemetry-gauge
+"
+    role="meter"
+    aria-label="Controller battery level"
+    aria-valuemin="0"
+    aria-valuemax="100"
+    aria-valuenow="62"
+    aria-valuetext="62 percent remaining"
+    style="
+      --gauge-progress: 46.5%;
+      --gauge-color: #20d866;
+    "
+  >
+    <div class="
+    progress-ring__content
+    telemetry-gauge-content
+">
+      <strong class="
+    progress-ring__value
+    telemetry-gauge-value
+">
+        62%
+      </strong>
+
+      <span class="
+    progress-ring__label
+    telemetry-gauge-label
+">
+        Remaining
+      </span>
+    </div>
+  </div>
+</section>
+<section
+  class="telemetry-imu-card"
+  aria-labelledby="imu-orientation-title"
+>
+  <header class="telemetry-imu-header">
+    <h3
+      class="telemetry-metric-title"
+      id="imu-orientation-title"
+    >
+      IMU - Orientation
+    </h3>
+
+    <div
+      class="telemetry-chart-legend"
+      aria-label="Chart axes"
+    >
+      <span
+        class="telemetry-legend-item"
+        data-axis="roll"
+      >
+        <span
+          class="telemetry-legend-line"
+          aria-hidden="true"
+        ></span>
+
+        Roll (°)
+      </span>
+
+      <span
+        class="telemetry-legend-item"
+        data-axis="pitch"
+      >
+        <span
+          class="telemetry-legend-line"
+          aria-hidden="true"
+        ></span>
+
+        Pitch (°)
+      </span>
+
+      <span
+        class="telemetry-legend-item"
+        data-axis="yaw"
+      >
+        <span
+          class="telemetry-legend-line"
+          aria-hidden="true"
+        ></span>
+
+        Yaw (°)
+      </span>
+    </div>
+  </header>
+
+  <div class="telemetry-chart-area">
+    <svg
+      class="telemetry-imu-chart"
+      viewBox="0 0 320 100"
+      role="img"
+      aria-labelledby="imu-chart-title imu-chart-description"
+    >
+      <title id="imu-chart-title">
+        Robot IMU orientation chart
+      </title>
+
+      <desc id="imu-chart-description">
+        Live chart showing robot roll, pitch, and yaw angles.
+      </desc>
+      <g class="telemetry-chart-grid">
+  <line x1="28" y1="10" x2="312" y2="10" />
+  <line x1="28" y1="42" x2="312" y2="42" />
+  <line x1="28" y1="74" x2="312" y2="74" />
+
+  <line x1="28" y1="10" x2="28" y2="74" />
+  <line x1="170" y1="10" x2="170" y2="74" />
+  <line x1="312" y1="10" x2="312" y2="74" />
+</g>
+
+<g class="telemetry-chart-labels">
+  <text x="22" y="13" text-anchor="end">
+    20°
+  </text>
+
+  <text x="22" y="45" text-anchor="end">
+    0°
+  </text>
+
+  <text x="22" y="77" text-anchor="end">
+    -20°
+  </text>
+
+  <text x="28" y="94" text-anchor="start">
+    14:31:00
+  </text>
+
+  <text x="170" y="94" text-anchor="middle">
+    14:31:30
+  </text>
+
+  <text x="312" y="94" text-anchor="end">
+    14:32:00
+  </text>
+</g>
+
+<path
+  class="telemetry-chart-path"
+  data-axis="roll"
+  d="
+    M28 40
+    L50 32
+    L72 44
+    L94 36
+    L116 48
+    L138 39
+    L160 43
+    L182 31
+    L204 40
+    L226 46
+    L248 35
+    L270 42
+    L292 34
+    L312 39
+  "
+/>
+
+<path
+  class="telemetry-chart-path"
+  data-axis="pitch"
+  d="
+    M28 49
+    L50 55
+    L72 45
+    L94 52
+    L116 42
+    L138 50
+    L160 54
+    L182 47
+    L204 53
+    L226 43
+    L248 51
+    L270 46
+    L292 54
+    L312 48
+  "
+/>
+
+<path
+  class="telemetry-chart-path"
+  data-axis="yaw"
+  d="
+    M28 42
+    L50 47
+    L72 36
+    L94 50
+    L116 38
+    L138 45
+    L160 33
+    L182 48
+    L204 36
+    L226 41
+    L248 49
+    L270 37
+    L292 45
+    L312 35
+  "
+/>
+    </svg>
+    
+  </div>
+</section>
+<section
+  class="telemetry-metric-card telemetry-communication-card"
+  aria-labelledby="communication-quality-title"
+>
+  <h3
+    class="telemetry-metric-title"
+    id="communication-quality-title"
+  >
+    Communication Quality
+  </h3>
+
+  <div
+    class="
+    progress-ring
+    progress-ring--arc
+    telemetry-gauge
+"
+    role="meter"
+    aria-label="Robot communication quality"
+    aria-valuemin="0"
+    aria-valuemax="100"
+    aria-valuenow="92"
+    aria-valuetext="92 percent, excellent"
+    style="
+      --gauge-progress: 69%;
+      --gauge-color: #20d866;
+    "
+  >
+    <div class="
+    progress-ring__content
+    telemetry-gauge-content
+">
+      <strong class="
+    progress-ring__value
+    telemetry-gauge-value
+">
+        92%
+      </strong>
+
+      <span class="
+    progress-ring__label
+    telemetry-gauge-label
+">
+        Excellent
+      </span>
+    </div>
+  </div>
+
+  <div
+    class="telemetry-gauge-scale"
+    aria-hidden="true"
+  >
+    <span>0%</span>
+    <span>100%</span>
+  </div>
+</section>
+</div>
+    
+  </article>
+</section>
+<section
+  class="dashboard-card-grid dashboard-tertiary-grid"
+  aria-label="Location, obstacle proximity, and system summary"
+>
+  <article
+    class="panel location-panel"
+    aria-labelledby="location-title"
+  >
+  <header class="panel-header">
+  <div class="panel-heading">
+    <img
+      class="panel-icon"
+      src="assets/icons/dashboard/location.svg"
+      alt=""
+      width="18"
+      height="18"
+    />
+
+    <h2
+      class="panel-title"
+      id="location-title"
+    >
+      Location (GPS)
+    </h2>
+  </div>
+</header>
+<div class="location-panel-body">
+  <div
+    class="location-map-frame"
+    role="img"
+    aria-label="Satellite map showing the current robot location"
+  >
+    <!-- map image will be added here -->
+  </div>
+
+  <div class="location-details">
+    <!-- GPS information will be added here -->
+     <dl class="location-data-list">
+  <div class="location-data-row">
+    <dt>GPS Status</dt>
+    <dd class="location-data-value location-data-value-fixed">
+      Fixed
+    </dd>
+  </div>
+
+  <div class="location-data-row">
+    <dt>Latitude</dt>
+    <dd class="location-data-value">
+      31.953912° N
+    </dd>
+  </div>
+
+  <div class="location-data-row">
+    <dt>Longitude</dt>
+    <dd class="location-data-value">
+      35.910583° E
+    </dd>
+  </div>
+
+  <div class="location-data-row">
+    <dt>Satellites</dt>
+    <dd class="location-data-value">
+      12
+    </dd>
+  </div>
+</dl>
+
+<button
+  class="panel-outline-control location-map-button"
+  type="button"
+>
+  <span>View on Map</span>
+  <span aria-hidden="true">↗</span>
+</button>
+  </div>
+</div>
+  </article>
+
+  <article
+    class="panel obstacle-panel"
+    aria-labelledby="obstacle-title"
+  >
+  <header class="panel-header">
+  <div class="panel-heading">
+    <img
+      class="panel-icon"
+      src="assets/icons/dashboard/obstacle.svg"
+      alt=""
+      width="18"
+      height="18"
+    />
+
+    <h2
+      class="panel-title"
+      id="obstacle-title"
+    >
+      Obstacle Proximity (Ultrasonic)
+    </h2>
+  </div>
+</header>
+<div class="obstacle-panel-body">
+  <div class="obstacle-readings">
+
+    <div
+      class="obstacle-reading"
+      data-state="safe"
+    >
+      <span class="obstacle-reading-title">
+        Front
+      </span>
+
+      <strong class="obstacle-distance">
+        72 cm
+      </strong>
+
+      <div
+        class="obstacle-gauge"
+        role="meter"
+        aria-label="Front obstacle distance"
+        aria-valuemin="0"
+        aria-valuemax="150"
+        aria-valuenow="72"
+       style="--proximity-angle: 86deg;"
+      >
+        <span class="obstacle-gauge-status">
+          Safe
+        </span>
+      </div>
+    </div>
+
+    <div
+      class="obstacle-reading"
+      data-state="safe"
+    >
+      <span class="obstacle-reading-title">
+        Left
+      </span>
+
+      <strong class="obstacle-distance">
+        114 cm
+      </strong>
+
+      <div
+        class="obstacle-gauge"
+        role="meter"
+        aria-label="Left obstacle distance"
+        aria-valuemin="0"
+        aria-valuemax="150"
+        aria-valuenow="114"
+        style="--proximity-angle: 137deg;"
+      >
+        <span class="obstacle-gauge-status">
+          Safe
+        </span>
+      </div>
+    </div>
+
+    <div
+      class="obstacle-reading"
+      data-state="safe"
+    >
+      <span class="obstacle-reading-title">
+        Right
+      </span>
+
+      <strong class="obstacle-distance">
+        96 cm
+      </strong>
+
+      <div
+        class="obstacle-gauge"
+        role="meter"
+        aria-label="Right obstacle distance"
+        aria-valuemin="0"
+        aria-valuemax="150"
+        aria-valuenow="96"
+        style="--proximity-angle: 115deg;"
+      >
+        <span class="obstacle-gauge-status">
+          Safe
+        </span>
+      </div>
+    </div>
+
+  </div>
+  <p class="panel-outline-control obstacle-safe-distance">
+  <span>Min Safe Distance: 25 cm</span>
+
+  <span
+    class="obstacle-information-icon"
+    aria-hidden="true"
+  >
+    i
+  </span>
+</p>
+</div>
+  </article>
+
+  <article
+    class="panel system-summary-panel"
+    aria-labelledby="system-summary-title"
+  >
+  <header class="panel-header">
+  <div class="panel-heading">
+    <img
+      class="panel-icon"
+      src="assets/icons/dashboard/system-summary.svg"
+      alt=""
+      width="18"
+      height="18"
+    />
+
+    <h2
+      class="panel-title"
+      id="system-summary-title"
+    >
+      System Summary
+    </h2>
+  </div>
+</header>
+<dl class="robot-info-list">
+
+  <div class="robot-info-row">
+    <dt class="robot-info-label">
+      <img
+        class="robot-info-icon"
+        src="assets/icons/dashboard/ai-worker.svg"
+        alt=""
+        width="18"
+        height="18"
+      />
+
+      <span>AI Model</span>
+    </dt>
+
+    <dd class="robot-info-value robot-info-value-online">
+      Running
+    </dd>
+  </div>
+
+  <div class="robot-info-row">
+    <dt class="robot-info-label">
+      <img
+        class="robot-info-icon"
+        src="assets/icons/dashboard/storage.svg"
+        alt=""
+        width="18"
+        height="18"
+      />
+
+      <span>Storage</span>
+    </dt>
+
+    <dd class="robot-info-value robot-info-value-online">
+      Normal
+    </dd>
+  </div>
+
+  <div class="robot-info-row">
+    <dt class="robot-info-label">
+      <img
+        class="robot-info-icon"
+        src="assets/icons/dashboard/temperature.svg"
+        alt=""
+        width="18"
+        height="18"
+      />
+
+      <span>Temperature</span>
+    </dt>
+
+    <dd class="robot-info-value robot-info-value-online">
+      43°C
+    </dd>
+  </div>
+
+  <div class="robot-info-row">
+    <dt class="robot-info-label">
+      <img
+        class="robot-info-icon"
+        src="assets/icons/dashboard/clock.svg"
+        alt=""
+        width="18"
+        height="18"
+      />
+
+      <span>Uptime</span>
+    </dt>
+
+    <dd class="robot-info-value robot-info-value-online">
+      <time datetime="PT2H35M18S">
+        2h 35m 18s
+      </time>
+    </dd>
+  </div>
+
+</dl>
+  </article>
+</section>
+    </main>
+    </div>
+</body>
+
+</html>
