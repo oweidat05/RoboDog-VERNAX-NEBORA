@@ -7,9 +7,11 @@ if(!connectionString){
     throw new Error ("DATABASE_URL is missing.");
     
 }
-const adapter = new PrismaPg ({
-    connectionString,
-    connectionTimeoutMillis:5000,
+
+const adapter = new PrismaPg({
+  connectionString,
+  connectionTimeoutMillis: 5000,
+  options: "-c timezone=UTC",
 });
 
 export const prisma = new PrismaClient ({adapter});
