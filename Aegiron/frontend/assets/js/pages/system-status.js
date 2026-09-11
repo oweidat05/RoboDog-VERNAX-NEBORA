@@ -37,6 +37,18 @@ const systemStatusData = {
       lastFault: "—"
     },
     {
+      id: "ultrasonic-sensors",
+      name: "Ultrasonic Sensors",
+      description: "Four-direction obstacle sensing",
+      status: "online",
+      icon:
+        "assets/icons/dashboard/obstacle.svg",
+      heartbeat: "1s ago",
+      detailLabel: "Uptime",
+      detailValue: "2h 30m",
+      lastFault: "—"
+    },
+    {
       id: "ai-worker",
       name: "AI Worker",
       description: "Model inference engine",
@@ -376,7 +388,8 @@ const subsystemList =
 const healthStateLabels = {
   online: "Online",
   degraded: "Degraded",
-  offline: "Offline"
+  offline: "Offline",
+  "no-data": "No Data"
 };
 
 function renderSubsystemHealth() {

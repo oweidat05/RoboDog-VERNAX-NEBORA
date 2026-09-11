@@ -340,7 +340,8 @@ model SubsystemHealthSample {
   subsystem  Subsystem  @relation(fields: [subsystemId], references: [id], onDelete: Restrict)
 
   @@unique([monitorRunId, subsystemId])
-  @@index([subsystemId, checkedAt])
+  @@unique([subsystemId, checkedAt])
+
   @@index([checkedAt])
   @@map("subsystem_health_samples")
 }
