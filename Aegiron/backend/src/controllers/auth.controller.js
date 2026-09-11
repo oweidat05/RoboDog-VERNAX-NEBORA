@@ -33,7 +33,18 @@ export function getCurrentUser(request, response) {
 }
 export async function logout(request, response, next) {
   try {
-    await revokeSession(request.auth.sessionId);
+    if (request.auth?.sessionId) {
+      await revokeSession(request.auth.sessionId);
+    }
+    response.clearCookie(SESSION_COOKIE_NAME, {
+      httpOnly: true,
+      sameSite: "strict",
+      secure: process.env.NODE_ENV === "production",
+      path: "/api",
+    });
+    return response.status(200).json({
+      message: "Logged out successfully.",
+    });
   } catch (error) {
     return next(error);
   }
