@@ -18,12 +18,14 @@ async function main() {
     },
     update: {
       displayName: adminDisplayName,
+      role: "ADMIN",
       isActive: true,
     },
     create: {
       username: adminUsername,
       displayName: adminDisplayName,
       passwordHash: adminPasswordHash,
+      role: "ADMIN",
       isActive: true,
     },
   });

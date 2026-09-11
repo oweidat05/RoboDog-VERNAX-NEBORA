@@ -8,6 +8,16 @@ const SESSION_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 const MAX_FAILED_LOGIN_ATTEMPTS = 5;
 const LOCK_DURATION_MS = 15 * 60 * 1000;
 const SESSION_DURATION_MS = 60 * 60 * 1000;
+
+function serializeUser(user) {
+  return {
+    id: user.id,
+    username: user.username,
+    displayName: user.displayName,
+    role: String(user.role).toLowerCase(),
+  };
+}
+
 export async function login(credentials) {
   if (
     !credentials ||
@@ -134,6 +144,7 @@ export async function login(credentials) {
           id: true,
           username: true,
           displayName: true,
+          role: true,
         },
       });
 
@@ -146,7 +157,7 @@ export async function login(credentials) {
       });
 
       return {
-        user: updatedUser,
+        user: serializeUser(updatedUser),
         sessionToken: sessionToken,
         sessionExpiresAt: sessionExpiresAt,
       };
@@ -187,6 +198,7 @@ export async function authenticateSession(sessionToken) {
           id: true,
           username: true,
           displayName: true,
+          role: true,
           isActive: true,
         },
       },
@@ -203,11 +215,7 @@ export async function authenticateSession(sessionToken) {
   return {
     sessionId: session.id,
     sessionExpiresAt: session.expiresAt,
-    user: {
-      id: session.user.id,
-      username: session.user.username,
-      displayName: session.user.displayName,
-    },
+    user: serializeUser(session.user),
   };
   
 }
