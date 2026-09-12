@@ -16,6 +16,7 @@ model User {
   displayName         String    @map("display_name") @db.VarChar(100)
   role                UserRole  @default(USER)
   isActive            Boolean   @default(true) @map("is_active")
+  mustChangePassword  Boolean   @default(false) @map("must_change_password")
   failedLoginAttempts Int       @default(0) @map("failed_login_attempts")
   lockedUntil         DateTime? @map("locked_until") @db.Timestamptz(3)
   lastLoginAt         DateTime? @map("last_login_at") @db.Timestamptz(3)
@@ -28,8 +29,11 @@ model User {
 }
 
 enum UserRole {
-  ADMIN @map("admin")
-  USER  @map("user")
+  ROOT     @map("root")
+  ADMIN    @map("admin")
+  OPERATOR @map("operator")
+  VIEWER   @map("viewer")
+  USER     @map("user")
 
   @@map("user_role")
 }

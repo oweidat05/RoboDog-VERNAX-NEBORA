@@ -80,3 +80,9 @@ export async function verifyPassword(password, storedHash) {
 
   return timingSafeEqual(expectedKey, candidateKey);
 }
+
+export function generateTemporaryPassword() {
+  const bytes = randomBytes(12).toString("base64url");
+  return `Tmp#${bytes}1!`;
+}
+
