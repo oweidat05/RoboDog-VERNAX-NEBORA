@@ -1,4 +1,4 @@
-# مذكرة تغييرات الـ Security لشريك الـ Software Engineering
+ Engineering
 
 هاي المذكرة بتشرح شو موجود حاليًا بالمشروع من جهة الـ Security، وليش موجود، وشو الأشياء اللي لازم تنتبهلها إذا عدلت على Login أو Users أو Database أو Connection.
 
