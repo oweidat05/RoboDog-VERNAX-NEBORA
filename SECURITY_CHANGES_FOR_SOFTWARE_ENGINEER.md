@@ -2,30 +2,30 @@
 
 هاي المذكرة بتشرح شو موجود حاليًا بالمشروع من جهة الـ Security، وليش موجود، وشو الأشياء اللي لازم تنتبهلها إذا عدلت على Login أو Users أو Database أو Connection.
 
-الفحص انعمل على الكود الحالي، وعلى git status وgit diff. ما انعمل أي تعديل على الكود أو قاعدة البيانات أو .env أثناء كتابة هاي المذكرة. الملف الجديد الوحيد في مهمة التوثيق هاي هو هذا الملف.
+الفحص انعمل على الكود الحالي، وعلى git status وgit diff. ضمن مرحلة First Login ما انعمل أي تعديل على قاعدة البيانات أو .env، والحقل `mustChangePassword` الموجود أصلًا هو مصدر الحقيقة للحالة.
 
 ## ملاحظة عن حالة Git الحالية
 
 الـ working tree فيه تغييرات موجودة من مراحل سابقة، أهمها:
 
-- authorization.middleware.js وauth.routes.js: تأسيس وربط Permission Matrix.
-- robot.routes.js: ربط قراءة الروبوت بصلاحية robot:read.
-- ملفات صفحات الـ Frontend وsidebar.js: Page Access Guard وفحص الجلسة قبل عرض الصفحات.
+- auth.middleware.js وauth.routes.js: تأسيس وربط Permission Matrix، وإضافة منع الوصول العادي قبل إكمال تغيير كلمة السر.
+- robot.routes.js: ربط قراءة الروبوت بصلاحية robot:read، مع فحص اكتمال تغيير كلمة السر.
+- login.js وchange-password.html وchange-password.js: تنفيذ First Login Password Change flow.
+- sidebar.js: Page Access Guard وفحص `mustChangePassword` قبل عرض الصفحات العادية.
 - README.md: توثيق المراحل السابقة.
 
-فحصت كمان الملفات التالية، وما ظهر إلها تعديل غير محفوظ في git diff الحالي:
+فحصت كمان الملفات التالية، وما عملت عليها أي تعديل في هذه المرحلة:
 
 - schema.prisma
 - ملفات migrations
 - auth.service.js
 - auth.controller.js
-- auth.middleware.js
 - password.js
 - seed.js
 - .env
 - ملفات إعداد اتصال قاعدة البيانات والسيرفر
 
-هذا لا يعني إن هاي الملفات مش مهمة؛ بالعكس، هي جزء من الـ Security implementation الموجود حاليًا، بس ما فيها تعديل غير محفوظ ضمن حالة Git الحالية.
+هذا لا يعني إن هاي الملفات مش مهمة؛ بالعكس، هي جزء من الـ Security implementation الموجود حاليًا، لكن ما كان في داعي نغير قاعدة البيانات أو منطق الـ Login الأساسي عشان نستخدم حقل `mustChangePassword` الموجود.
 
 ## 1. تغييرات قاعدة البيانات
 
@@ -91,7 +91,16 @@ generateTemporaryPassword() بتولد كلمة مؤقتة عشوائية. ال�
 - السيرفر بعمل hash للكلمة الجديدة، وبعد النجاح بغير mustChangePassword إلى false.
 - إذا انبعتت كلمة السر الحالية، السيرفر بتحقق منها قبل التغيير. عند أول دخول بكلمة مؤقتة، الـ flag بكون ظاهر في /me، والعميل لازم يستخدم مسار تغيير كلمة السر.
 
-حسب الفحص الحالي، الـ Backend endpoint موجود، لكن ما في صفحة Frontend مستقلة لتغيير كلمة السر ضمن صفحات الواجهة الموجودة حاليًا. إذا انضافت واجهة لاحقًا، لازم تستخدم المسار الموجود وما تعمل منطق hashing بالـ Frontend.
+### First Login / mustChangePassword
+
+- المستخدم الجديد صار ممنوع يدخل التطبيق بشكل طبيعي قبل ما يغير كلمة السر المؤقتة.
+- Login الناجح برجع `user.mustChangePassword` من الـ Backend، والواجهة بتوجه المستخدم إلى `change-password.html` إذا كانت القيمة `true`.
+- صفحة تغيير كلمة السر بتستخدم `POST /api/auth/change-password` الموجود أصلًا، وبعد النجاح بتتأكد إن `/api/auth/me` رجع `mustChangePassword: false` قبل تحويل المستخدم للـ Dashboard.
+- الـ Page Guard بفحص `/api/auth/me`: المستخدم اللي حالته `true` مسموح له بصفحة تغيير كلمة السر فقط، وأي صفحة محمية عادية بترجعه عليها.
+- السيرفر نفسه بستخدم `requirePasswordChangeCompleted` بعد `requireAuth` على المسارات العادية، وبرفض تجاوز الـ Flow بـ `403 PASSWORD_CHANGE_REQUIRED`.
+- `login` و`logout` و`/me` و`change-password` مستثناة عشان الـ Flow يقدر يكتمل بدون ما نعيد تصميم الـ Session.
+
+الواجهة بتوجه المستخدم للمكان الصح، لكن القرار الأمني الحقيقي موجود بالسيرفر كمان. ما في أي كلمة سر حقيقية مخزنة أو مكتوبة في هذا التوثيق.
 
 ### Disable / Enable
 
@@ -208,9 +217,9 @@ auth.service.js بعمل التالي:
 
 | Method | Path | الحماية الحالية |
 |---|---|---|
-| GET | /api/robots | requireAuth ثم robot:read |
-| GET | /api/robots/:robotId/system-status | requireAuth ثم robot:read |
-| GET | /api/robots/:robotId/telemetry/latest | requireAuth ثم robot:read |
+| GET | /api/robots | requireAuth ثم requirePasswordChangeCompleted ثم robot:read |
+| GET | /api/robots/:robotId/system-status | requireAuth ثم requirePasswordChangeCompleted ثم robot:read |
+| GET | /api/robots/:robotId/telemetry/latest | requireAuth ثم requirePasswordChangeCompleted ثم robot:read |
 
 بالتالي ROOT وADMIN وOPERATOR وVIEWER بقدروا يقرأوا مسارات الروبوت الحالية، وUSER أو المستخدم غير المسجل ما بقدروا. ما في Robot Control endpoint مضاف ضمن هذا الشغل.
 
@@ -220,10 +229,13 @@ auth.service.js بعمل التالي:
 
 - assets/js/components/sidebar.js: صار يعمل Page Access Guard مشترك، بفحص /api/auth/me، وبفرق بين unauthenticated وforbidden، وبعمل logout، وبعيد الفحص عند Browser Back.
 - assets/css/base.css: بخفي محتوى الصفحات المحمية أثناء الفحص أو بعد الرفض حتى ما يظهر المحتوى قبل القرار.
-- صفحات dashboard.html وlive-monitoring.html وalerts.html وtelemetry.html وsystem-status.html وdetection-details.html: عليها حالة فحص للصفحة.
+- صفحات dashboard.html وlive-monitoring.html وalerts.html وtelemetry.html وsystem-status.html وdetection-details.html: عليها حالة فحص للصفحة، والمستخدم اللي لازم يغير كلمة سره ما بقدر يفوتها قبل الإكمال.
+- change-password.html: الصفحة الوحيدة المسموحة للمستخدم authenticated اللي `mustChangePassword` عنده `true`.
 - user-management.html: عليها فحص إضافي لـ GET /api/auth/users، لذلك المستخدم authenticated لكن غير ROOT بتحول للـ Dashboard بدل Login.
 - assets/js/pages/user-management.js: بستخدم نتيجة الـ Guard وبيدير Create User وDisable/Enable وReset Password بدون تخزين Temporary Password في browser storage.
-- assets/js/pages/login.js: بعمل Login مع credentials: "include" حتى السيرفر يرسل Cookie الجلسة.
+- assets/js/pages/login.js: بعمل Login مع credentials: "include" حتى السيرفر يرسل Cookie الجلسة، وبوجه First Login إلى صفحة تغيير كلمة السر.
+- assets/js/pages/change-password.js: يرسل Current / Temporary Password والكلمة الجديدة إلى endpoint الموجود، ويتأكد من رجوع `mustChangePassword: false`.
+- assets/css/pages/change-password.css: تنسيق صفحة تغيير كلمة السر بنفس ألوان الـ Frontend.
 - components/sidebar.html: رابط User Management عليه data-root-only حتى يظهر للـ ROOT فقط. هذا إخفاء واجهة، مش بديل عن حماية الـ API.
 
 ## 9. الملفات المهمة
@@ -237,10 +249,13 @@ auth.service.js بعمل التالي:
 | Aegiron/backend/prisma/migrations/20260912000100_add_user_roles_root_operator_viewer/migration.sql | إضافة أدوار ROOT وOPERATOR وVIEWER وحقل must_change_password |
 | Aegiron/backend/src/services/auth.service.js | منطق Login وSessions وCreate/Disable/Enable/Reset/Change Password وقائمة المستخدمين |
 | Aegiron/backend/src/controllers/auth.controller.js | تحويل طلبات Auth إلى استدعاءات للخدمة وإرجاع Responses وCookies |
-| Aegiron/backend/src/routes/auth.routes.js | تعريف مسارات Login وUsers وPassword وربطها بالـ middleware |
+| Aegiron/backend/src/routes/auth.routes.js | تعريف مسارات Login وUsers وPassword وربطها بالـ middleware، مع استثناء login وlogout و/me وchange-password من إجبار تغيير كلمة السر |
 | Aegiron/backend/src/routes/robot.routes.js | تعريف مسارات قراءة الروبوت وربطها بـ robot:read |
 | Aegiron/backend/src/middleware/authorization.middleware.js | تعريف Roles وPermissions وتحديد مين مسموح له يعمل شو |
 | Aegiron/backend/src/middleware/auth.middleware.js | قراءة Cookie وفحص Session قبل أي route محمي |
+| Aegiron/frontend/change-password.html | صفحة تغيير كلمة السر الإلزامية عند أول دخول |
+| Aegiron/frontend/assets/js/pages/change-password.js | إرسال تغيير كلمة السر والتحقق من الحالة الجديدة قبل Dashboard |
+| Aegiron/frontend/assets/css/pages/change-password.css | تنسيق صفحة First Login الجديدة |
 | Aegiron/backend/src/utils/password.js | hashing والتحقق من كلمات السر وتوليد Temporary Password |
 | Aegiron/backend/src/utils/session-token.js | إنشاء Session token وعمل hash له قبل التخزين |
 | Aegiron/backend/src/config/auth.js | اسم Cookie الجلسة aegiron_session |

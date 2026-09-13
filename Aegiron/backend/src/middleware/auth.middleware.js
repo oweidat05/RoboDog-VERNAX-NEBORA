@@ -21,3 +21,16 @@ export async function requireAuth(request, response, next) {
     return next(error);
   }
 }
+
+export function requirePasswordChangeCompleted(request, response, next) {
+  if (request.auth?.user?.mustChangePassword === true) {
+    return response.status(403).json({
+      error: {
+        code: "PASSWORD_CHANGE_REQUIRED",
+        message: "Password change required before accessing this resource.",
+      },
+    });
+  }
+
+  return next();
+}

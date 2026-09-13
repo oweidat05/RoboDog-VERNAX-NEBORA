@@ -425,7 +425,7 @@ flex-direction: column;
     }
 }
 @media (max-width: 600px) {
-    #operator-identity {
+    #operator-username {
     padding-right: 14px;
 }
     .login-page {

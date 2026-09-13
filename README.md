@@ -37,6 +37,8 @@
    - ربط مسارات قراءة الروبوت الموجودة فعلياً بصلاحية `robot:read`، وإعطاء القراءة لـ `ROOT`, `ADMIN`, `OPERATOR`, و`VIEWER` حسب طبيعة المسارات، بدون إضافة أي مسار تحكم أو صلاحية غير مدعومة.
 16. **حماية الوصول إلى صفحات الـ Frontend (Frontend Page Access Guard - المرحلة 4.7):**
    - إضافة Guard مشترك يفحص Session من `GET /api/auth/me`، ويفحص صلاحية الصفحة ROOT-only من الـ Backend نفسه، مع التعامل مع direct URL وLogout وBrowser Back وRefresh بدون تغيير حماية الـ Backend.
+17. **إجبار تغيير كلمة السر عند أول دخول (First Login Password Change - المرحلة 4.8):**
+   - ربط `mustChangePassword` بالـ Login والـ Page Guard، وإضافة صفحة تغيير كلمة السر، ومنع المسارات المحمية من السيرفر قبل إكمال التغيير.
 
 ---
 
@@ -103,27 +105,39 @@
 2. **إنشاء حساب الـ ROOT بأمان عالي (Secret via `.env`):** بدون ما نكتب الباسورد بالـ Controller أو الواجهة، أضفنا متغيرات بيئية مشفرة بـ `.env` (`ROOT_USERNAME`, `ROOT_DISPLAY_NAME`, `ROOT_PASSWORD`) وعالجنا الباسورد بنفس آلية التشفير القوية (`hashPassword` / `scrypt`).
 3. **الحفاظ على حساب الأدمن القديم (`admin`):** في ملف [seed.js](file:///home/oweidat/Downloads/this_the_project_before_edit/Aegiron/backend/src/scripts/seed.js)، استخدمنا دالة `upsert` لإنشاء وتحديث الحسابين معاً (`ROOT` و `ADMIN`) بدون كسر الحساب القديم أو تغيير بياناته.
 
-### شو قصة إنشاء المستخدمين كلمة السر المؤقتة (Temporary Password) وتغيير الباسورد عند أول دخول؟
+### شو قصة إنشاء المستخدمين وكلمة السر المؤقتة وتغيير الباسورد عند أول دخول؟
 
 #### شو المشكلة بالأساس؟
-هسا بعد ما أسسنا حساب الـ ROOT والأدوار، كيف الـ ROOT بده يسلم حساب لموظف جديد (مثلاً Operator) بدون ما يدخل على قاعدة البيانات أو يدور على SQL queries؟ وما بنفعل الـ ROOT يحزر أو يحدد باسورد ثابتة وسهلة لكل الناس! وبنفس الوقت، ما بنفع الباسورد المؤقتة تضل شغال للأبد، لأن الـ ROOTطلع عليها أول ما عمل الحساب!
+الـ ROOT بعمل User جديد، والسيرفر برجع كلمة سر مؤقتة وبحط `mustChangePassword = true`. المشكلة كانت إن المستخدم بعد ما يسجل دخول بالكلمة المؤقتة كان `login.js` يوديه مباشرة على الـ Dashboard، مع إنه لازم يغيرها أولاً. ما كان في صفحة Change Password بالـ Frontend، والـ Page Guard والسيرفر ما كانوا يمنعوا الوصول الطبيعي قبل التغيير.
 
 #### كيف حليناها؟
 1. **مسار إنشاء المستخدمين الحصري للـ ROOT (`POST /api/auth/users`):**
-   - هذا المسار محمي بـ `requireAuth` و `requireRoot`. لو جرب أي يوزر عادي أو حتى `ADMIN` يطلبه برفضه السيرفر بـ `403 Forbidden`.
-   - يمنع إنشاء حساب بدور `ROOT` عبر الـ API (حماية قطعية لـ ROOT).
-   - يفحص اسم المستخدم وينفي تكراره (`409 Conflict`).
-2. **توليد كلمة السر المؤقتة الآمنة (Temporary Password):**
-   - بنولد كلمة سر عشوائية قوية بتعتمد على `node:crypto` برمز مشفر عالي الأمان.
-   - **مهم جداً:** كلمة السر المؤقتة **لا تتخزن صريحة (Plaintext) بقاعدة البيانات بالمرة**، ولا بنسجلها بالـ Console ولا بالـ Logs! السيرفر بفوتها فوراً على دالة التشفير (`hashPassword`) وبخزن الـ Hash فقط بالدفتر.
-   - كلمة السر المؤقتة بترجع مرة وحدة بس بـ Response استدعاء إنشاء الحساب عشان الـ ROOT ينسخها ويسلمها للموظف.
-3. **حقل إجبار التغيير عند أول دخول (`mustChangePassword`):**
-   - أول ما ينبنى الحساب، بتحدد حقل `mustChangePassword = true`.
-   - لما الموظف الجديد يسجل دخول بكلمة السر المؤقتة، السيرفر بلائمه صح وبيعمله Session، بس برجعله بالـ Response وبمسار `/me` الحقل `mustChangePassword: true`.
-4. **مسار تغيير كلمة السر (`POST /api/auth/change-password`):**
-   - الموظف الجديد بتبعث كلمته المؤقتة وكلمته السرية الجديدة وتأكيدها.
-   - السيرفر بيتأكد من تطابق الكلمة الجديدة وتوفر الشروط الأمنية (طول 10 إلى 128 حرف).
-   - بعد التشفير والتحديث، يتعدل الحقل إلى `mustChangePassword: false` وبيصبح الحساب نَشِطًا للوصول الطبيعي الكامل!
+   - المسار محمي بصلاحية إنشاء المستخدمين، ويولد كلمة سر مؤقتة عشوائية. كلمة السر نفسها ما بتنحفظ صريحة؛ السيرفر بخزن الـ Hash فقط وبرجعها مرة واحدة للـ ROOT.
+2. **First Login:**
+   - Login الناجح برجع `user.mustChangePassword: true` داخل Response، و`login.js` بوجه المستخدم إلى `change-password.html` بدل `dashboard.html`.
+3. **Change Password page:**
+   - الصفحة بتطلب Current / Temporary Password وكلمة جديدة وتأكيدها، وبتستخدم `POST /api/auth/change-password` الموجود أصلاً.
+   - بعد النجاح السيرفر بغير الحالة إلى `mustChangePassword: false`، والواجهة بتتأكد من الحالة وبعدين بتحول المستخدم للـ Dashboard.
+4. **Page Access Guard:**
+   - إذا المستخدم authenticated وحالته `mustChangePassword: true` وحاول يفتح أي صفحة محمية عادية، الـ Guard برجعه إلى `change-password.html`.
+   - صفحة تغيير كلمة السر نفسها مستثناة من هذا التحويل، وبعد إكمال التغيير ما بتسمح للمستخدم يضل فيها وبتوديه للـ Dashboard.
+5. **Backend restriction:**
+   - السيرفر نفسه بفحص `mustChangePassword` بعد `requireAuth`، وبرفض المسارات المحمية العادية بـ `403 PASSWORD_CHANGE_REQUIRED` قبل إكمال التغيير.
+   - `login` و`logout` و`/me` و`change-password` ظلوا شغالين عشان المستخدم يقدر يكمل الـ Flow ويسجل خروجه إذا احتاج.
+
+باختصار:
+
+```text
+Temporary Password
+→ First Login
+→ mustChangePassword = true
+→ change-password.html
+→ POST /api/auth/change-password
+→ mustChangePassword = false
+→ Normal Dashboard
+```
+
+الفرق مهم: الـ Frontend redirect بوجه المستخدم للمكان الصح، بس الحماية الحقيقية من تجاوز الـ Flow موجودة بالسيرفر نفسه.
 
 ### شو قصة واجهة إدارة المستخدمين للـ ROOT (Users List) وإخفاء الزر بالواجهة؟
 
@@ -502,13 +516,14 @@ Robot Route
 | الصفحة | النوع | الحماية المطلوبة | API/Permission خلفها |
 |---|---|---|---|
 | `index.html` | Public | لا تحتاج Login؛ صفحة الدخول | `POST /api/auth/login` عند الإرسال |
-| `dashboard.html` | Protected | أي Session صالحة | لا يوجد Page-specific Permission حالياً |
-| `live-monitoring.html` | Protected | أي Session صالحة | لا يوجد Page-specific Permission حالياً |
-| `alerts.html` | Protected | أي Session صالحة | لا يوجد Page-specific Permission حالياً |
-| `telemetry.html` | Protected | أي Session صالحة | لا يوجد Page-specific Permission حالياً |
-| `system-status.html` | Protected | أي Session صالحة | لا يوجد Page-specific Permission حالياً |
-| `detection-details.html` | Protected | أي Session صالحة | لا يوجد Page-specific Permission حالياً |
-| `user-management.html` | ROOT-only / Permission-restricted | Session صالحة + Permission `users:view` | `GET /api/auth/users`، والـ Backend Matrix بتحصرها بالـ ROOT |
+| `dashboard.html` | Protected | Session صالحة + `mustChangePassword: false` | لا يوجد Page-specific Permission حالياً |
+| `live-monitoring.html` | Protected | Session صالحة + `mustChangePassword: false` | لا يوجد Page-specific Permission حالياً |
+| `alerts.html` | Protected | Session صالحة + `mustChangePassword: false` | لا يوجد Page-specific Permission حالياً |
+| `telemetry.html` | Protected | Session صالحة + `mustChangePassword: false` | لا يوجد Page-specific Permission حالياً |
+| `system-status.html` | Protected | Session صالحة + `mustChangePassword: false` | لا يوجد Page-specific Permission حالياً |
+| `detection-details.html` | Protected | Session صالحة + `mustChangePassword: false` | لا يوجد Page-specific Permission حالياً |
+| `user-management.html` | ROOT-only / Permission-restricted | Session صالحة + `mustChangePassword: false` + Permission `users:view` | `GET /api/auth/users`، والـ Backend Matrix بتحصرها بالـ ROOT |
+| `change-password.html` | First Login only | Session صالحة + `mustChangePassword: true` | `POST /api/auth/change-password` |
 
 كل الصفحات المحمية فعلياً فيها Sidebar، لذلك دخلت تحت الـ Guard المشترك. ما أضفنا restrictions نظرية لصفحات ما إلها Permission مستقلة بالكود الحالي.
 
@@ -516,7 +531,8 @@ Robot Route
 1. **Guard مشترك داخل `sidebar.js`:**
    - عند فتح أي صفحة فيها Sidebar، الواجهة بتطلب `GET /api/auth/me` مع `credentials: "include"` و`cache: "no-store"`.
    - `401 Unauthorized` أو عدم وجود User → `index.html`.
-   - إذا الـ Session صحيحة، الصفحة العامة المحمية بتفتح لكل الأدوار الموجودة حالياً.
+   - إذا الـ Session صحيحة والحالة `mustChangePassword` صارت `false`، الصفحة العامة المحمية بتفتح لكل الأدوار الموجودة حالياً.
+   - إذا الحالة `true`، الواجهة بتحول المستخدم إلى `change-password.html` بدل ما تعرض التطبيق الطبيعي.
 2. **فحص Permission حقيقي لصفحة User Management:**
    - أضفنا على `user-management.html` نقطة فحص `data-page-access-endpoint="/api/auth/users"`.
    - الـ Guard بطلب الـ API الموجود أصلاً؛ إذا رجع `403 Forbidden` لغير ROOT، بحوّل المستخدم إلى `dashboard.html`.
@@ -631,6 +647,7 @@ Access granted
 | **Permission Matrix والـ Role-Based Authorization — المرحلة 4.5** | الملف `authorization.middleware.js` صار مصدر تعريف الـ Permissions والـ Role Matrix، وسبب التغيير هو فصل الدور عن العملية المطلوبة. `requirePermission` يستخدمه User Management وRobot routes، بينما `requireAdmin` و`requireRoot` ظلوا wrappers للتوافق مع أي كود قديم. | `Aegiron/backend/src/middleware/authorization.middleware.js`, `Aegiron/backend/src/routes/auth.routes.js`, و `Aegiron/backend/src/routes/robot.routes.js` |
 | **Robot RBAC Integration — المرحلة 4.6** | ربط مسارات الروبوت الثلاثة الموجودة فعلياً بصلاحية `robot:read` عبر `requireAuth` ثم `requirePermission`، وإعطاء القراءة للأدوار `ROOT`, `ADMIN`, `OPERATOR`, و`VIEWER` بدون إضافة صلاحية تحكم أو Route جديدة. | `Aegiron/backend/src/middleware/authorization.middleware.js` و `Aegiron/backend/src/routes/robot.routes.js` |
 | **Frontend Page Access Guard — المرحلة 4.7** | إضافة Guard مشترك يفحص `/api/auth/me` لكل صفحات الـ Sidebar، ويستخدم `GET /api/auth/users` كفحص Permission حقيقي لصفحة `user-management.html`، مع إخفاء App shell أثناء الفحص وإعادة التحقق عند Browser Back. | `Aegiron/frontend/assets/js/components/sidebar.js`, `Aegiron/frontend/assets/js/pages/user-management.js`, `Aegiron/frontend/assets/css/base.css`, وصفحات الـ Frontend المحمية ذات `data-page-access-state` |
+| **First Login / mustChangePassword — المرحلة 4.8** | ربط Response الـ Login بصفحة `change-password.html`، منع Dashboard والصفحات العادية بالـ Page Guard، وإضافة `requirePasswordChangeCompleted` على المسارات المحمية بالسيرفر مع إبقاء `login`, `logout`, `/me`, و`change-password` مستثناة. | `Aegiron/frontend/assets/js/pages/login.js`, `Aegiron/frontend/change-password.html`, `Aegiron/frontend/assets/js/pages/change-password.js`, `Aegiron/frontend/assets/js/components/sidebar.js`, `Aegiron/backend/src/middleware/auth.middleware.js`, `Aegiron/backend/src/routes/auth.routes.js`, و `Aegiron/backend/src/routes/robot.routes.js` |
 
 ---
 
@@ -802,6 +819,13 @@ done
    * **النتيجة المتوقعة:** برفض قطعي `401 Unauthorized`.
 6. سجل دخول بكلمة السر الجديدة:
    * **النتيجة المتوقعة:** كود `200 OK` ودخول طبيعي كامل!
+
+### الخطوة 8.1: فحص إجبار تغيير كلمة السر من الواجهة والسيرفر
+1. بعد Login بالكلمة المؤقتة، تأكد إن الرد فيه `user.mustChangePassword: true` وإن المتصفح راح على `change-password.html`.
+2. افتح `dashboard.html` مباشرة قبل تغيير كلمة السر؛ لازم الـ Page Guard يرجعك على `change-password.html`.
+3. جرب أي API محمي عادي بنفس Session قبل التغيير؛ لازم السيرفر يرجع `403` مع الكود `PASSWORD_CHANGE_REQUIRED`.
+4. افتح صفحة تغيير كلمة السر وأرسل الكلمة المؤقتة مع كلمة جديدة وتأكيدها؛ النتيجة المتوقعة `200 OK` و`mustChangePassword: false`.
+5. بعد النجاح افتح `dashboard.html` أو اعمل Refresh؛ لازم يشتغل Dashboard طبيعي، ومحاولة Login بالكلمة المؤقتة القديمة لازم تفشل.
 
 ---
 

@@ -1,4 +1,4 @@
-const identityInput = document.getElementById("operator-identity");
+const identityInput = document.getElementById("operator-username");
 const passwordInput = document.getElementById("operator-password");
 const passwordToggle = document.querySelector(".password-toggle");
 const passwordToggleIcon = document.querySelector(".password-toggle-icon");
@@ -81,7 +81,10 @@ async function handleLoginSubmit(event) {
     }
 
     loginButton.innerHTML = "<span>Redirecting...</span>";
-    window.location.href = "dashboard.html";
+    window.location.href =
+      data?.user?.mustChangePassword === true
+        ? "change-password.html"
+        : "dashboard.html";
   } catch (error) {
     console.error("Login network error:", error);
     showError("Cannot connect to server (port 3000). Please ensure backend is running.");

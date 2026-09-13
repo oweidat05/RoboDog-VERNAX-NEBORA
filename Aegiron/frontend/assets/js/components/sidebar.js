@@ -25,6 +25,18 @@ function redirectToDashboard() {
   window.location.replace("dashboard.html");
 }
 
+function isChangePasswordPage() {
+  return window.location.pathname.endsWith("/change-password.html");
+}
+
+function redirectToChangePassword() {
+  setPageAccessState("denied");
+  if (isChangePasswordPage()) {
+    return;
+  }
+  window.location.replace("change-password.html");
+}
+
 function updateRootOnlyVisibility(user) {
   const isRoot = String(user?.role || "").trim().toLowerCase() === "root";
   const rootElements = document.querySelectorAll("[data-root-only]");
@@ -61,6 +73,24 @@ async function performPageAccessCheck() {
     }
 
     updateRootOnlyVisibility(authData.user);
+
+    if (authData.user.mustChangePassword === true) {
+      if (!isChangePasswordPage()) {
+        redirectToChangePassword();
+        return {
+          allowed: false,
+          reason: "password-change-required",
+          user: authData.user,
+        };
+      }
+    } else if (isChangePasswordPage()) {
+      redirectToDashboard();
+      return {
+        allowed: false,
+        reason: "password-change-not-required",
+        user: authData.user,
+      };
+    }
 
     const authorizationCheckPath = document.body?.dataset.pageAccessEndpoint;
     if (authorizationCheckPath) {

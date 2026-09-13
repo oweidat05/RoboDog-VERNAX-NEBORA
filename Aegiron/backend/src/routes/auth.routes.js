@@ -10,7 +10,10 @@ import {
   resetUserPassword,
   updateUserStatus,
 } from "../controllers/auth.controller.js";
-import { requireAuth } from "../middleware/auth.middleware.js";
+import {
+  requireAuth,
+  requirePasswordChangeCompleted,
+} from "../middleware/auth.middleware.js";
 import {
   PERMISSIONS,
   requirePermission,
@@ -38,24 +41,28 @@ authRouter.post("/logout", requireAuth, logout);
 authRouter.get(
   "/users",
   requireAuth,
+  requirePasswordChangeCompleted,
   requirePermission(PERMISSIONS.USER_MANAGEMENT_VIEW),
   getUsers,
 );
 authRouter.post(
   "/users",
   requireAuth,
+  requirePasswordChangeCompleted,
   requirePermission(PERMISSIONS.USER_MANAGEMENT_CREATE),
   createUser,
 );
 authRouter.patch(
   "/users/:id/status",
   requireAuth,
+  requirePasswordChangeCompleted,
   requirePermission(PERMISSIONS.USER_MANAGEMENT_STATUS),
   updateUserStatus,
 );
 authRouter.post(
   "/users/:id/reset-password",
   requireAuth,
+  requirePasswordChangeCompleted,
   requirePermission(PERMISSIONS.USER_MANAGEMENT_RESET_PASSWORD),
   resetUserPassword,
 );

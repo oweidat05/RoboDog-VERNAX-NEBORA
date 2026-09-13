@@ -1,0 +1,171 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { authRouter } from "../src/routes/auth.routes.js";
+import {
+  requireAuth,
+  requirePasswordChangeCompleted,
+} from "../src/middleware/auth.middleware.js";
+import { requireAdmin } from "../src/middleware/authorization.middleware.js";
+import { robotRouter } from "../src/routes/robot.routes.js";
+
+function routeByPath(router, path, method) {
+  const layer = router.stack.find(
+    (entry) =>
+      entry.route?.path === path &&
+      (!method || entry.route.methods[method.toLowerCase()]),
+  );
+  assert.ok(layer, `Route ${path} was not found.`);
+  return layer.route;
+}
+
+function runPasswordGuard(mustChangePassword) {
+  let nextCalled = false;
+  let statusCode;
+  let responseBody;
+  const response = {
+    status(code) {
+      statusCode = code;
+      return this;
+    },
+    json(body) {
+      responseBody = body;
+      return this;
+    },
+  };
+
+  requirePasswordChangeCompleted(
+    {
+      auth: {
+        user: {
+          mustChangePassword,
+        },
+      },
+    },
+    response,
+    () => {
+      nextCalled = true;
+    },
+  );
+
+  return { nextCalled, statusCode, responseBody };
+}
+
+function runAuthorizationHandler(handler, role) {
+  let nextCalled = false;
+  let statusCode;
+  const response = {
+    status(code) {
+      statusCode = code;
+      return this;
+    },
+    json() {
+      return this;
+    },
+  };
+
+  handler(
+    {
+      auth: role === undefined ? undefined : { user: { role } },
+    },
+    response,
+    () => {
+      nextCalled = true;
+    },
+  );
+
+  return { nextCalled, statusCode };
+}
+
+test("password-change guard blocks temporary-password sessions", () => {
+  const result = runPasswordGuard(true);
+
+  assert.equal(result.nextCalled, false);
+  assert.equal(result.statusCode, 403);
+  assert.deepEqual(result.responseBody, {
+    error: {
+      code: "PASSWORD_CHANGE_REQUIRED",
+      message: "Password change required before accessing this resource.",
+    },
+  });
+});
+
+test("password-change guard allows completed sessions", () => {
+  for (const mustChangePassword of [false, undefined]) {
+    const result = runPasswordGuard(mustChangePassword);
+    assert.equal(result.nextCalled, true);
+    assert.equal(result.statusCode, undefined);
+    assert.equal(result.responseBody, undefined);
+  }
+});
+
+test("auth routes keep first-login exceptions unguarded", () => {
+  const login = routeByPath(authRouter, "/login", "POST");
+  const me = routeByPath(authRouter, "/me", "GET");
+  const logout = routeByPath(authRouter, "/logout", "POST");
+  const changePassword = routeByPath(
+    authRouter,
+    "/change-password",
+    "POST",
+  );
+
+  assert.equal(me.stack[0].handle, requireAuth);
+  assert.equal(logout.stack[0].handle, requireAuth);
+  assert.equal(changePassword.stack[0].handle, requireAuth);
+  assert.equal(
+    changePassword.stack.some(
+      (entry) => entry.handle === requirePasswordChangeCompleted,
+    ),
+    false,
+  );
+  assert.equal(
+    login.stack.some(
+      (entry) => entry.handle === requirePasswordChangeCompleted,
+    ),
+    false,
+  );
+});
+
+test("normal auth and robot routes require a completed password change", () => {
+  for (const [path, method] of [
+    ["/users", "GET"],
+    ["/users", "POST"],
+    ["/users/:id/status", "PATCH"],
+    ["/users/:id/reset-password", "POST"],
+  ]) {
+    const route = routeByPath(authRouter, path, method);
+    assert.equal(route.stack[0].handle, requireAuth);
+    assert.equal(route.stack[1].handle, requirePasswordChangeCompleted);
+  }
+
+  const robotRoutes = robotRouter.stack.filter((entry) => entry.route);
+  assert.equal(robotRoutes.length, 8);
+  for (const entry of robotRoutes) {
+    assert.equal(entry.route.stack[0].handle, requireAuth);
+    assert.equal(
+      entry.route.stack[1].handle,
+      requirePasswordChangeCompleted,
+    );
+
+    const authorizationHandler = entry.route.stack[2].handle;
+    if (entry.route.methods.get) {
+      for (const role of ["root", "admin", "operator", "viewer"]) {
+        assert.equal(runAuthorizationHandler(authorizationHandler, role).nextCalled, true);
+      }
+      for (const role of ["user", undefined]) {
+        const result = runAuthorizationHandler(authorizationHandler, role);
+        assert.equal(result.nextCalled, false);
+        assert.equal(result.statusCode, 403);
+      }
+    } else {
+      assert.equal(authorizationHandler, requireAdmin);
+      for (const role of ["root", "admin"]) {
+        assert.equal(runAuthorizationHandler(authorizationHandler, role).nextCalled, true);
+      }
+      for (const role of ["operator", "viewer", "user", undefined]) {
+        const result = runAuthorizationHandler(authorizationHandler, role);
+        assert.equal(result.nextCalled, false);
+        assert.equal(result.statusCode, 403);
+      }
+    }
+  }
+});
