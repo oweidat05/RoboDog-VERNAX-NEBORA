@@ -1005,6 +1005,12 @@
   line-height: 1;
 }
 
+.system-summary-ring-label small {
+  color: var(--color-text-secondary);
+  font-size: 9px;
+  line-height: 1;
+}
+
 .system-summary-stats {
   min-width: 0;
 
@@ -1356,4 +1362,9 @@
   .system-status-overview {
     grid-template-columns: 1fr;
   }
+}
+
+.system-summary-stat[data-summary-stat="no-data"] {
+  --stat-icon:
+    url("../../icons/dashboard/system-summary.svg");
 }

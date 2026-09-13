@@ -1,11 +1,11 @@
 import { prisma } from "../config/database.js";
 import { isUuid } from "../utils/uuid.js";
-const HEALTH_STATUS_MAP = {
-  ONLINE: "online",
-  DEGRADED: "degraded",
-  OFFLINE: "offline",
-  NO_DATA: "no-data",
-};
+import { parseRfc3339Timestamp } from "../utils/timestamp.js";
+import { SUBSYSTEM_STATUS_MAX_AGE_MS } from "../config/system-status.js";
+import {
+  evaluateSubsystemHealth,
+  HEALTH_STATUS_MAP,
+} from "../utils/subsystem-health.js";
 const HEALTH_STATE_INPUT_MAP = {
   online: "ONLINE",
   degraded: "DEGRADED",
@@ -149,6 +149,12 @@ export async function getRobotSystemStatus(robotId) {
           lastHeartbeatAt: true,
           latencyMs: true,
           uptimeSeconds: true,
+          monitorRun: {
+            select: {
+              startedAt: true,
+              completedAt: true,
+            },
+          },
         },
       },
     },
@@ -156,6 +162,7 @@ export async function getRobotSystemStatus(robotId) {
       displayOrder: "asc",
     },
   });
+  const evaluatedAt = new Date();
   const formattedSubsystems = subsystems.map((subsystem) => {
     const latestHealthSample = subsystem.healthSamples[0] ?? null;
 
@@ -165,9 +172,7 @@ export async function getRobotSystemStatus(robotId) {
       name: subsystem.name,
       description: subsystem.description,
       isCritical: subsystem.isCritical,
-      status: latestHealthSample
-        ? HEALTH_STATUS_MAP[latestHealthSample.state]
-        : "no-data",
+      ...evaluateSubsystemHealth(latestHealthSample, evaluatedAt.getTime()),
       checkedAt: latestHealthSample?.checkedAt ?? null,
       lastHeartbeatAt: latestHealthSample?.lastHeartbeatAt ?? null,
       latencyMs: latestHealthSample?.latencyMs ?? null,
@@ -220,6 +225,10 @@ export async function getRobotSystemStatus(robotId) {
 
   return {
     robot: robot,
+    freshness: {
+      evaluatedAt: evaluatedAt.toISOString(),
+      staleAfterMs: SUBSYSTEM_STATUS_MAX_AGE_MS,
+    },
     subsystems: formattedSubsystems,
     events: formattedEvents,
   };
@@ -280,6 +289,7 @@ export async function getRobotHeartbeatHistory(robotId) {
         select: {
           state: true,
           checkedAt: true,
+          lastHeartbeatAt: true,
         },
       },
     },
@@ -292,7 +302,11 @@ export async function getRobotHeartbeatHistory(robotId) {
     for (const sample of subsystem.healthSamples) {
       const elapsedMs = sample.checkedAt.getTime() - windowStart.getTime();
       const bucketIndex = Math.floor(elapsedMs / bucketDurationMs);
-      states[bucketIndex] = HEALTH_STATUS_MAP[sample.state];
+      // Evaluate historical evidence at its own observation time, not today.
+      states[bucketIndex] = evaluateSubsystemHealth(
+        sample,
+        sample.checkedAt.getTime(),
+      ).status;
     }
     return {
       id: subsystem.id,
@@ -329,22 +343,7 @@ export async function createRobotSystemStatusSnapshot(
     error.status = 400;
     throw error;
   }
-  if (
-    typeof payload.checkedAt !== "string" ||
-    payload.checkedAt.trim().length === 0
-  ) {
-    const error = new Error("checkedAt must be a date string.");
-    error.status = 400;
-    throw error;
-  }
-
-  const checkedAt = new Date(payload.checkedAt);
-
-  if (Number.isNaN(checkedAt.getTime())) {
-    const error = new Error("checkedAt must be a valid date.");
-    error.status = 400;
-    throw error;
-  }
+  const checkedAt = parseRfc3339Timestamp(payload.checkedAt, "checkedAt");
   const latestAllowedCheckedAt = Date.now() + MAX_FUTURE_CLOCK_SKEW_MS;
 
   if (checkedAt.getTime() > latestAllowedCheckedAt) {
@@ -398,26 +397,10 @@ export async function createRobotSystemStatusSnapshot(
       subsystemInput.lastHeartbeatAt !== undefined &&
       subsystemInput.lastHeartbeatAt !== null
     ) {
-      if (
-        typeof subsystemInput.lastHeartbeatAt !== "string" ||
-        subsystemInput.lastHeartbeatAt.trim().length === 0
-      ) {
-        const error = new Error(
-          `subsystems[${index}].lastHeartbeatAt must be a date string.`,
-        );
-        error.status = 400;
-        throw error;
-      }
-
-      lastHeartbeatAt = new Date(subsystemInput.lastHeartbeatAt);
-
-      if (Number.isNaN(lastHeartbeatAt.getTime())) {
-        const error = new Error(
-          `subsystems[${index}].lastHeartbeatAt is invalid.`,
-        );
-        error.status = 400;
-        throw error;
-      }
+      lastHeartbeatAt = parseRfc3339Timestamp(
+        subsystemInput.lastHeartbeatAt,
+        `subsystems[${index}].lastHeartbeatAt`,
+      );
 
       if (lastHeartbeatAt > checkedAt) {
         const error = new Error(

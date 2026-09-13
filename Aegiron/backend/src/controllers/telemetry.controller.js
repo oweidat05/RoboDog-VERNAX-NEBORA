@@ -38,6 +38,7 @@ export async function getRobotTelemetrySamples(
         request.query.range,
         request.query.page,
         request.query.pageSize,
+        request.query.snapshot,
       );
 
     return response.status(200).json(telemetrySamples);

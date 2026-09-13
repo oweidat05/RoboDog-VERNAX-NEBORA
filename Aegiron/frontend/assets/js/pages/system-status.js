@@ -1,3 +1,4 @@
+// Display fixtures only. API integration will replace this data explicitly.
 const systemStatusData = {
   subsystems: [
     {
@@ -209,11 +210,26 @@ const healthSummaryContainer =
     "[data-health-summary]"
   );
 
-function getSubsystemCount(status) {
-  return systemStatusData.subsystems.filter(
-    (subsystem) =>
-      subsystem.status === status
-  ).length;
+function normalizeHealthState(state) {
+  return ["online", "degraded", "offline", "no-data"].includes(state)
+    ? state
+    : "no-data";
+}
+
+function getHealthCounts(subsystems) {
+  const counts = {
+    total: subsystems.length,
+    online: 0,
+    degraded: 0,
+    offline: 0,
+    "no-data": 0
+  };
+
+  for (const subsystem of subsystems) {
+    counts[normalizeHealthState(subsystem.status)] += 1;
+  }
+
+  return counts;
 }
 
 function getPercentage(count, total) {
@@ -226,28 +242,38 @@ function getPercentage(count, total) {
   );
 }
 
-function getOverallHealth(
-  offlineCount,
-  degradedCount
-) {
-  if (offlineCount >= 3) {
+// The card, ring, and note must use the same policy. Missing data is
+// uncertainty, while an explicitly reported fault still takes priority.
+function getOverallHealth(counts) {
+  const missingDataNote = counts["no-data"] > 0
+    ? ` ${counts["no-data"]} with no current data.`
+    : "";
+
+  if (counts.offline > 0) {
     return {
       value: "Critical",
       state: "offline",
       description:
-        "Immediate attention required"
+        `${counts.offline} offline. Attention required.${missingDataNote}`
     };
   }
 
-  if (
-    offlineCount > 0 ||
-    degradedCount > 0
-  ) {
+  if (counts.degraded > 0) {
     return {
-      value: "Good",
-      state: "healthy",
+      value: "Degraded",
+      state: "degraded",
       description:
-        "Stable with minor issues"
+        `${counts.degraded} reporting degraded health.${missingDataNote}`
+    };
+  }
+
+  if (counts.total === 0 || counts["no-data"] > 0) {
+    return {
+      value: "Unknown",
+      state: "no-data",
+      description: counts.total === 0 || counts["no-data"] === counts.total
+        ? "No current subsystem data"
+        : `${counts["no-data"]} of ${counts.total} with no current data`
     };
   }
 
@@ -255,7 +281,7 @@ function getOverallHealth(
     value: "Excellent",
     state: "online",
     description:
-      "All systems operational"
+      "All subsystems reporting online"
   };
 }
 
@@ -264,23 +290,12 @@ function renderHealthSummary() {
     return;
   }
 
-  const totalCount =
-    systemStatusData.subsystems.length;
-
-  const onlineCount =
-    getSubsystemCount("online");
-
-  const degradedCount =
-    getSubsystemCount("degraded");
-
-  const offlineCount =
-    getSubsystemCount("offline");
-
-  const overallHealth =
-    getOverallHealth(
-      offlineCount,
-      degradedCount
-    );
+  const counts = getHealthCounts(systemStatusData.subsystems);
+  const totalCount = counts.total;
+  const onlineCount = counts.online;
+  const degradedCount = counts.degraded;
+  const offlineCount = counts.offline;
+  const overallHealth = getOverallHealth(counts);
 
   const summaryCards = [
     {
@@ -288,7 +303,7 @@ function renderHealthSummary() {
       title: "Total Subsystems",
       value: totalCount,
       description:
-        "All critical services",
+        `${counts["no-data"]} with no current data`,
       state: "info"
     },
     {
@@ -403,7 +418,7 @@ function renderSubsystemHealth() {
         (subsystem) => `
           <article
   class="subsystem-health-card"
-  data-health-state="${subsystem.status}"
+  data-health-state="${normalizeHealthState(subsystem.status)}"
   data-subsystem-id="${subsystem.id}"
 >
             <div
@@ -433,7 +448,7 @@ function renderSubsystemHealth() {
                 subsystem-health-badge
               "
             >
-              ${healthStateLabels[subsystem.status]}
+              ${healthStateLabels[normalizeHealthState(subsystem.status)]}
             </span>
 
             <dl class="subsystem-health-metrics">
@@ -535,48 +550,21 @@ const heartbeatGrid =
     "[data-heartbeat-grid]"
   );
 
-const heartbeatTimeLabels = [
-  "14:02",
-  "14:07",
-  "14:12",
-  "14:17",
-  "14:22",
-  "14:27",
-  "14:32"
-];
+// Time labels stay unknown until a history response supplies its window.
+const heartbeatTimeLabels = Array(7).fill("—");
 
 const heartbeatCellCount = 30;
 
 function createHeartbeatStates(subsystem) {
-  return Array.from(
-    {
-      length: heartbeatCellCount
-    },
-    (_, index) => {
-      if (subsystem.status === "offline") {
-        return "offline";
-      }
+  const states = subsystem.heartbeatStates;
 
-      if (
-        subsystem.status === "degraded"
-      ) {
-        const degradedCells = [
-          1,
-          8,
-          13,
-          18,
-          23,
-          28
-        ];
+  // A current status cannot tell us what happened in earlier minutes.
+  // Incomplete history has no reliable cell alignment, so leave it unknown.
+  if (!Array.isArray(states) || states.length !== heartbeatCellCount) {
+    return Array(heartbeatCellCount).fill("no-data");
+  }
 
-        return degradedCells.includes(index)
-          ? "degraded"
-          : "online";
-      }
-
-      return "online";
-    }
-  );
+  return Array.from(states, normalizeHealthState);
 }
 
 function formatHeartbeatState(state) {
@@ -681,17 +669,13 @@ function renderSystemSummary() {
     return;
   }
 
-  const totalCount =
-    systemStatusData.subsystems.length;
-
-  const onlineCount =
-    getSubsystemCount("online");
-
-  const degradedCount =
-    getSubsystemCount("degraded");
-
-  const offlineCount =
-    getSubsystemCount("offline");
+  const counts = getHealthCounts(systemStatusData.subsystems);
+  const totalCount = counts.total;
+  const onlineCount = counts.online;
+  const degradedCount = counts.degraded;
+  const offlineCount = counts.offline;
+  const noDataCount = counts["no-data"];
+  const overallHealth = getOverallHealth(counts);
 
   const onlinePercentage =
     getPercentage(
@@ -711,16 +695,9 @@ function renderSystemSummary() {
       totalCount
     );
 
-  let ringState = "healthy";
-  let ringLabel = "Healthy";
-
-  if (onlinePercentage < 60) {
-    ringState = "offline";
-    ringLabel = "Critical";
-  } else if (onlinePercentage < 80) {
-    ringState = "degraded";
-    ringLabel = "Attention";
-  }
+  const hasCurrentData = totalCount > noDataCount;
+  const ringState = overallHealth.state;
+  const ringLabel = overallHealth.value;
 
   const summaryItems = [
     {
@@ -760,6 +737,14 @@ function renderSystemSummary() {
       state: "offline",
       icon:
         "assets/icons/dashboard/warning.svg",
+      highlight: true
+    },
+    {
+      key: "no-data",
+      label: "No Data",
+      value:
+        `${noDataCount} (${getPercentage(noDataCount, totalCount)}%)`,
+      state: "no-data",
       highlight: true
     },
     {
@@ -827,6 +812,8 @@ function renderSystemSummary() {
       <div
         class="system-summary-ring"
         data-health-state="${ringState}"
+        role="img"
+        aria-label="${ringLabel}: ${hasCurrentData ? `${onlinePercentage}% of subsystems online` : "no current data"}"
       >
         <svg
           class="system-summary-ring-svg"
@@ -856,10 +843,11 @@ function renderSystemSummary() {
 
         <div class="system-summary-ring-label">
           <strong>
-            ${onlinePercentage}%
+            ${hasCurrentData ? `${onlinePercentage}%` : "—"}
           </strong>
 
           <span>${ringLabel}</span>
+          <small>${hasCurrentData ? "Online subsystems" : "No current data"}</small>
         </div>
       </div>
 
@@ -878,8 +866,7 @@ function renderSystemSummary() {
       ></span>
 
       <p>
-        All critical systems are monitored.
-        Minor issues detected.
+        ${overallHealth.description}
       </p>
     </div>
   `;

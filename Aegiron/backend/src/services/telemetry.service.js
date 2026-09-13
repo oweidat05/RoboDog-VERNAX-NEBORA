@@ -1,6 +1,17 @@
 import { prisma } from "../config/database.js";
 import { Prisma } from "../../generated/prisma/client.ts";
 import { isUuid } from "../utils/uuid.js";
+import { parseRfc3339Timestamp } from "../utils/timestamp.js";
+import {
+  buildLatestTelemetryReadQuery,
+  buildTelemetryHistoryReadQuery,
+  formatTelemetryReadRow,
+  TELEMETRY_READING_MAX_AGE_MS as TELEMETRY_STALE_AFTER_MS,
+} from "./telemetry-read.service.js";
+import {
+  encodeTelemetrySnapshot,
+  decodeTelemetrySnapshot,
+} from "../utils/telemetry-pagination.js";
 const TELEMETRY_RANGE_DURATION_MS = {
   "1h": 60 * 60 * 1000,
   "6h": 6 * 60 * 60 * 1000,
@@ -24,8 +35,6 @@ const MAX_ORIENTATION_DEG = 9_999.999;
 const MIN_ALTITUDE_M = -999_999.99;
 const MAX_ALTITUDE_M = 999_999.99;
 const MAX_ULTRASONIC_DISTANCE_CM = 99_999.99;
-const RFC3339_TIMESTAMP_PATTERN =
-  /^(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})[Tt](?<hour>\d{2}):(?<minute>\d{2}):(?<second>\d{2})(?:\.\d+)?(?<offset>[Zz]|[+-]\d{2}:\d{2})$/;
 const TELEMETRY_DECIMAL_FIELDS = [
   "robotBatteryPct",
   "robotBatteryVoltageV",
@@ -151,61 +160,6 @@ function parseOptionalObject(value, fieldName) {
 
   return value;
 }
-function isValidRfc3339DateTimeParts(timestampMatch) {
-  const {
-    year,
-    month,
-    day,
-    hour,
-    minute,
-    second,
-    offset,
-  } = timestampMatch.groups;
-  const numericYear = Number(year);
-  const numericMonth = Number(month);
-  const numericDay = Number(day);
-  const numericHour = Number(hour);
-  const numericMinute = Number(minute);
-  const numericSecond = Number(second);
-  const isLeapYear =
-    numericYear % 4 === 0 &&
-    (numericYear % 100 !== 0 || numericYear % 400 === 0);
-  const daysInMonth = [
-    31,
-    isLeapYear ? 29 : 28,
-    31,
-    30,
-    31,
-    30,
-    31,
-    31,
-    30,
-    31,
-    30,
-    31,
-  ];
-
-  if (
-    numericMonth < 1 ||
-    numericMonth > 12 ||
-    numericDay < 1 ||
-    numericDay > daysInMonth[numericMonth - 1] ||
-    numericHour > 23 ||
-    numericMinute > 59 ||
-    numericSecond > 59
-  ) {
-    return false;
-  }
-
-  if (offset.toUpperCase() === "Z") {
-    return true;
-  }
-
-  const offsetHour = Number(offset.slice(1, 3));
-  const offsetMinute = Number(offset.slice(4, 6));
-
-  return offsetHour <= 23 && offsetMinute <= 59;
-}
 function areDatesEqual(firstDate, secondDate) {
   return firstDate.getTime() === secondDate.getTime();
 }
@@ -297,70 +251,6 @@ ultrasonic: {
 },
   };
 }
-async function getBucketedTelemetrySamples(
-  robotId,
-  windowStart,
-  windowEnd,
-  bucketSeconds,
-) {
-  return prisma.$queryRaw`
-  SELECT DISTINCT ON ("bucketIndex")
-    "id",
-    "observedAt",
-    "receivedAt",
-    "robotBatteryPct",
-"robotBatteryVoltageV",
-"controllerBatteryPct",
-"controllerBatteryVoltageV",
-"rollDeg",
-"pitchDeg",
-"yawDeg",
-"communicationQualityPct",
-"aiInferenceLoadPct",
-"latitude",
-"longitude",
-"altitudeM",
-"gpsSatelliteCount",
-"ultrasonicFrontCm",
-"ultrasonicLeftCm",
-"ultrasonicRightCm",
-"ultrasonicRearCm",
-    "sourceSampleCount"
-  FROM (
-    SELECT
-      "id",
-      "observed_at" AS "observedAt",
-      "received_at" AS "receivedAt",
-      "robot_battery_pct" AS "robotBatteryPct",
-"robot_battery_voltage_v" AS "robotBatteryVoltageV",
-"controller_battery_pct" AS "controllerBatteryPct",
-"controller_battery_voltage_v" AS "controllerBatteryVoltageV",
-"roll_deg" AS "rollDeg",
-"pitch_deg" AS "pitchDeg",
-"yaw_deg" AS "yawDeg",
-"communication_quality_pct" AS "communicationQualityPct",
-"ai_inference_load_pct" AS "aiInferenceLoadPct",
-"latitude",
-"longitude",
-"altitude_m" AS "altitudeM",
-"gps_satellite_count" AS "gpsSatelliteCount",
-"ultrasonic_front_cm" AS "ultrasonicFrontCm",
-"ultrasonic_left_cm" AS "ultrasonicLeftCm",
-"ultrasonic_right_cm" AS "ultrasonicRightCm",
-"ultrasonic_rear_cm" AS "ultrasonicRearCm",
-      FLOOR(
-  EXTRACT(EPOCH FROM "observed_at") /
-  ${bucketSeconds}
-)::BIGINT AS "bucketIndex",
-      COUNT(*) OVER()::INTEGER AS "sourceSampleCount"
-    FROM "telemetry_samples"
-    WHERE "robot_id" = ${robotId}::UUID
-      AND "observed_at" >= ${windowStart}
-      AND "observed_at" < ${windowEnd}
-  ) AS "candidates"
-  ORDER BY "bucketIndex" ASC, "observedAt" DESC
-`;
-}
 export async function getLatestRobotTelemetry(robotId) {
   if (!isUuid(robotId)) {
     const error = new Error("Invalid robot ID.");
@@ -368,59 +258,28 @@ export async function getLatestRobotTelemetry(robotId) {
     throw error;
   }
   const robot = await prisma.robot.findUnique({
-    where: {
-      id: robotId,
-    },
-    select: {
-      id: true,
-    },
+    where: { id: robotId },
+    select: { id: true },
   });
   if (!robot) {
     const error = new Error("Robot not found.");
     error.status = 404;
     throw error;
   }
-  const latestTelemetry = await prisma.telemetrySample.findFirst({
-    where: {
-      robotId: robot.id,
+  const rows = await prisma.$queryRaw(buildLatestTelemetryReadQuery(robot.id));
+  const evaluatedAt = new Date();
+  return {
+    telemetry: rows[0]
+      ? formatTelemetryReadRow(rows[0], {
+          evaluatedAt,
+          staleAfterMs: TELEMETRY_STALE_AFTER_MS,
+        })
+      : null,
+    freshness: {
+      evaluatedAt: evaluatedAt.toISOString(),
+      staleAfterMs: TELEMETRY_STALE_AFTER_MS,
     },
-    orderBy: {
-      observedAt: "desc",
-    },
-    select: {
-      id: true,
-      observedAt: true,
-      receivedAt: true,
-      ultrasonicFrontCm: true,
-      ultrasonicLeftCm: true,
-      ultrasonicRightCm: true,
-      ultrasonicRearCm: true,
-      robotBatteryPct: true,
-      robotBatteryVoltageV: true,
-      controllerBatteryPct: true,
-      controllerBatteryVoltageV: true,
-      rollDeg: true,
-      pitchDeg: true,
-      yawDeg: true,
-      communicationQualityPct: true,
-      aiInferenceLoadPct: true,
-      latitude: true,
-      longitude: true,
-      altitudeM: true,
-      gpsSatelliteCount: true,
-    },
-  });
-  if (!latestTelemetry) {
-    return {
-      telemetry: null,
-    };
-  }
-  
-    
-      return {
-  telemetry: formatTelemetrySample(latestTelemetry),
-      };
-  
+  };
 }
 export async function getRobotTelemetryHistory(
   robotId,
@@ -473,15 +332,15 @@ export async function getRobotTelemetryHistory(
 
   const windowEnd = new Date();
   const windowStart = new Date(windowEnd.getTime() - rangeDurationMs);
-  const telemetrySamples = await getBucketedTelemetrySamples(
+  const telemetrySamples = await prisma.$queryRaw(buildTelemetryHistoryReadQuery(
     robot.id,
     windowStart,
     windowEnd,
     effectiveBucketSeconds,
-  );
+  ));
   const sourceSampleCount = telemetrySamples[0]?.sourceSampleCount ?? 0;
   const formattedSamples = telemetrySamples.map((sample) => 
-    formatTelemetrySample(sample),
+    formatTelemetryReadRow(sample),
   );
   return {
     range,
@@ -494,112 +353,110 @@ export async function getRobotTelemetryHistory(
     samples: formattedSamples,
   };
 }
+// Writers and first-page readers share this gate before a telemetry ID is allocated.
+async function lockRobotTelemetry(transaction, robotId) {
+  const robots = await transaction.$queryRaw`
+    SELECT "id" FROM "robots" WHERE "id" = ${robotId}::UUID FOR NO KEY UPDATE
+  `;
+  if (!robots[0]) {
+    const error = new Error("Robot not found.");
+    error.status = 404;
+    throw error;
+  }
+  return robots[0];
+}
+
 export async function getRobotTelemetrySamples(
   robotId,
   range = "1h",
   page,
   pageSize,
+  snapshot,
 ) {
- if (!isUuid(robotId)) {
+  if (!isUuid(robotId)) {
     const error = new Error("Invalid robot ID.");
     error.status = 400;
     throw error;
   }
-   if (!Object.hasOwn(TELEMETRY_RANGE_DURATION_MS,range)) {
-    const error = new Error("Invalid TELEMETRY range");
+  if (!Object.hasOwn(TELEMETRY_RANGE_DURATION_MS, range)) {
+    const error = new Error("Invalid telemetry range.");
     error.status = 400;
     throw error;
   }
-  const parsedPage = parsePositiveIntegerQueryParameter(
-  page,
-  DEFAULT_TELEMETRY_PAGE,
-  "page",
-);
+  const parsedPage = parsePositiveIntegerQueryParameter(page, DEFAULT_TELEMETRY_PAGE, "page");
+  const parsedPageSize = parsePositiveIntegerQueryParameter(pageSize, DEFAULT_TELEMETRY_PAGE_SIZE, "pageSize");
+  if (parsedPageSize > MAX_TELEMETRY_PAGE_SIZE) {
+    const error = new Error(`pageSize cannot exceed ${MAX_TELEMETRY_PAGE_SIZE}.`);
+    error.status = 400;
+    throw error;
+  }
+  const skip = (parsedPage - 1) * parsedPageSize;
+  if (!Number.isSafeInteger(skip)) {
+    const error = new Error("Invalid page.");
+    error.status = 400;
+    throw error;
+  }
+  const previousSnapshot = snapshot === undefined
+    ? null
+    : decodeTelemetrySnapshot(snapshot, { robotId, range });
+  if (parsedPage > 1 && previousSnapshot === null) {
+    const error = new Error("Use the snapshot returned by page 1 to request another page.");
+    error.status = 400;
+    throw error;
+  }
 
-const parsedPageSize = parsePositiveIntegerQueryParameter(
-  pageSize,
-  DEFAULT_TELEMETRY_PAGE_SIZE,
-  "pageSize",
-);
-if (parsedPageSize > MAX_TELEMETRY_PAGE_SIZE) {
-  const error = new Error(
-    `pageSize cannot exceed ${MAX_TELEMETRY_PAGE_SIZE}.`,
-  );
-  error.status = 400;
-  throw error;
-}
-const robot = await prisma.robot.findUnique({
-  where: {
-    id: robotId,
-  },
-  select: {
-    id: true,
-  },
-});
-
-if (!robot) {
-  const error = new Error("Robot not found.");
-  error.status = 404;
-  throw error;
-}
-const rangeDurationMs = TELEMETRY_RANGE_DURATION_MS[range];
-
-const windowEnd = new Date();
-
-const windowStart = new Date(
-  windowEnd.getTime() - rangeDurationMs,
-);
-
-const skip = (parsedPage - 1) * parsedPageSize;
-const telemetryWhere = {
-  robotId: robot.id,
-  observedAt: {
-    gte: windowStart,
-    lt: windowEnd,
-  },
-};
-if (!Number.isSafeInteger(skip)) {
-  const error = new Error("Invalid page.");
-  error.status = 400;
-  throw error;
-}
-const [totalCount, telemetrySamples] = await prisma.$transaction([
-  prisma.telemetrySample.count({
-    where: telemetryWhere,
-  }),
-  
-
-  prisma.telemetrySample.findMany({
-    where: telemetryWhere,
-    orderBy: [
-      {
-        observedAt: "desc",
-      },
-      {
-        id: "desc",
-      },
-    ],
-    skip,
-    take: parsedPageSize,
-  }),
-]);
-const formattedSamples = telemetrySamples.map((sample) =>
-  formatTelemetrySample(sample),
-);
-
-const totalPages = Math.ceil(
-  totalCount / parsedPageSize,
-);
-return {
-  range,
-  windowStart: windowStart.toISOString(),
-  windowEnd: windowEnd.toISOString(),
-  page: parsedPage,
-  pageSize: parsedPageSize,
-  totalCount,
-  totalPages,
-  samples: formattedSamples,
-};
+  return prisma.$transaction(async (transaction) => {
+    let windowEnd;
+    let highWaterId;
+    if (previousSnapshot === null) {
+      await lockRobotTelemetry(transaction, robotId);
+      const newestId = await transaction.telemetrySample.findFirst({
+        where: { robotId },
+        orderBy: { id: "desc" },
+        select: { id: true },
+      });
+      highWaterId = newestId?.id ?? 0;
+      windowEnd = new Date();
+    } else {
+      const robot = await transaction.robot.findUnique({
+        where: { id: robotId }, select: { id: true },
+      });
+      if (!robot) {
+        const error = new Error("Robot not found.");
+        error.status = 404;
+        throw error;
+      }
+      ({ windowEnd, highWaterId } = previousSnapshot);
+    }
+    const windowStart = new Date(windowEnd.getTime() - TELEMETRY_RANGE_DURATION_MS[range]);
+    const where = {
+      robotId,
+      observedAt: { gte: windowStart, lt: windowEnd },
+      id: { lte: highWaterId },
+    };
+    const totalCount = await transaction.telemetrySample.count({ where });
+    const rows = await transaction.telemetrySample.findMany({
+      where,
+      orderBy: [{ observedAt: "desc" }, { id: "desc" }],
+      skip,
+      take: parsedPageSize,
+    });
+    return {
+      range,
+      windowStart: windowStart.toISOString(),
+      windowEnd: windowEnd.toISOString(),
+      snapshot: snapshot ?? encodeTelemetrySnapshot({ robotId, range, windowEnd, highWaterId }),
+      page: parsedPage,
+      pageSize: parsedPageSize,
+      totalCount,
+      totalPages: Math.ceil(totalCount / parsedPageSize),
+      samples: rows.map(formatTelemetrySample),
+    };
+  }, {
+    // After waiting for a writer, the first view must see that writer's commit.
+    isolationLevel: previousSnapshot === null ? "ReadCommitted" : "RepeatableRead",
+    timeout: 10_000,
+  });
 }
 export async function createRobotTelemetrySample(
   robotId,
@@ -621,38 +478,10 @@ if (
   error.status = 400;
   throw error;
 }
-if (
-  typeof payload.observedAt !== "string" ||
-  payload.observedAt.trim().length === 0
-) {
-  const error = new Error(
-    "observedAt must be an RFC 3339 timestamp with a timezone.",
-  );
-  error.status = 400;
-  throw error;
-}
-const observedAtMatch = RFC3339_TIMESTAMP_PATTERN.exec(
+const observedAt = parseRfc3339Timestamp(
   payload.observedAt,
+  "observedAt",
 );
-
-if (
-  !observedAtMatch ||
-  !isValidRfc3339DateTimeParts(observedAtMatch)
-) {
-  const error = new Error(
-    "observedAt must be an RFC 3339 timestamp with a timezone.",
-  );
-  error.status = 400;
-  throw error;
-}
-const observedAt = new Date(payload.observedAt);
-if (Number.isNaN(observedAt.getTime())) {
-  const error = new Error(
-    "observedAt must be a valid date.",
-  );
-  error.status = 400;
-  throw error;
-}
 if (
   observedAt.getTime() >
   Date.now() + MAX_TELEMETRY_FUTURE_CLOCK_SKEW_MS
@@ -866,20 +695,8 @@ if (!hasMeasurement) {
   error.status = 400;
   throw error;
 }
-const robot = await prisma.robot.findUnique({
-  where: {
-    id: robotId,
-  },
-  select: {
-    id: true,
-  },
-});
-
-if (!robot) {
-  const error = new Error("Robot not found.");
-  error.status = 404;
-  throw error;
-}
+return prisma.$transaction(async (transaction) => {
+const robot = await lockRobotTelemetry(transaction, robotId);
 const telemetryData = {
   robotId: robot.id,
   observedAt,
@@ -902,13 +719,13 @@ const telemetryData = {
   ultrasonicRearCm,
 };
 const creationResult =
-  await prisma.telemetrySample.createMany({
+  await transaction.telemetrySample.createMany({
     data: telemetryData,
     skipDuplicates: true,
   });
 
 const savedTelemetrySample =
-  await prisma.telemetrySample.findUnique({
+  await transaction.telemetrySample.findUnique({
     where: {
       robotId_observedAt: {
         robotId: robot.id,
@@ -945,4 +762,5 @@ return {
   ),
   wasCreated: creationResult.count === 1,
 };
+}, { isolationLevel: "ReadCommitted", timeout: 10_000 });
 }
