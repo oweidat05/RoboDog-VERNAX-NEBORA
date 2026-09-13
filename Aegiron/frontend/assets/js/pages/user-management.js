@@ -10,30 +10,24 @@ document.addEventListener("DOMContentLoaded", async () => {
   const host = window.location.hostname || "127.0.0.1";
 
   try {
-    const authRes = await fetch(`http://${host}:3000/api/auth/me`, {
-      method: "GET",
-      credentials: "include",
-    });
-
-    if (!authRes.ok) {
-      window.location.href = "index.html";
+    const pageAccess = window.AegironPageAccess;
+    if (!pageAccess?.ready) {
+      window.location.replace("index.html");
       return;
     }
 
-    const authData = await authRes.json();
-    if (!authData.user || authData.user.role !== "root") {
-      window.location.href = "dashboard.html";
+    const accessResult = await pageAccess.ready;
+    if (!accessResult.allowed || !accessResult.user) {
       return;
     }
 
-    authenticatedRootUserId = authData.user.id || "";
+    authenticatedRootUserId = accessResult.user.id || "";
     setupCreateUserModal(host);
     setupResetPasswordModal();
     setupUserStatusActions(host);
     await loadUsersList(host);
-  } catch (err) {
-    console.error("Auth check failed:", err);
-    window.location.href = "index.html";
+  } catch (_error) {
+    window.location.replace("index.html");
   }
 });
 

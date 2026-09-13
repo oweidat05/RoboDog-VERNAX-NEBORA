@@ -1,113 +1,182 @@
-const sidebarContainer =
-    document.querySelector(
-        "[data-sidebar-container]"
-    );
+const sidebarContainer = document.querySelector("[data-sidebar-container]");
+const apiHost = window.location.hostname || "127.0.0.1";
 
-function updateActiveSidebarLink() {
-    if (!sidebarContainer) {
-        return;
+function apiUrl(path) {
+  return `http://${apiHost}:3000${path}`;
+}
+
+function setPageAccessState(state) {
+  document.body?.setAttribute("data-page-access-state", state);
+}
+
+function redirectToLogin() {
+  setPageAccessState("denied");
+  if (window.location.pathname.endsWith("/index.html")) {
+    return;
+  }
+  window.location.replace("index.html");
+}
+
+function redirectToDashboard() {
+  setPageAccessState("denied");
+  if (window.location.pathname.endsWith("/dashboard.html")) {
+    return;
+  }
+  window.location.replace("dashboard.html");
+}
+
+function updateRootOnlyVisibility(user) {
+  const isRoot = String(user?.role || "").trim().toLowerCase() === "root";
+  const rootElements = document.querySelectorAll("[data-root-only]");
+
+  rootElements.forEach((element) => {
+    element.style.display = isRoot ? "" : "none";
+  });
+}
+
+async function performPageAccessCheck() {
+  setPageAccessState("checking");
+
+  try {
+    const authResponse = await fetch(apiUrl("/api/auth/me"), {
+      method: "GET",
+      credentials: "include",
+      cache: "no-store",
+    });
+
+    if (authResponse.status === 401) {
+      redirectToLogin();
+      return { allowed: false, reason: "unauthenticated", user: null };
     }
 
-    const sidebarLinks =
-        sidebarContainer.querySelectorAll(
-            ".sidebar-link[href]"
-        );
+    if (!authResponse.ok) {
+      redirectToLogin();
+      return { allowed: false, reason: "authentication-error", user: null };
+    }
 
-    const currentPage =
-        window.location.pathname
-            .split("/")
-            .pop();
+    const authData = await authResponse.json().catch(() => ({}));
+    if (!authData.user) {
+      redirectToLogin();
+      return { allowed: false, reason: "missing-user", user: null };
+    }
 
-    sidebarLinks.forEach((link) => {
-        const linkPage =
-            link.getAttribute("href");
+    updateRootOnlyVisibility(authData.user);
 
-        const isCurrentPage =
-            linkPage === currentPage;
+    const authorizationCheckPath = document.body?.dataset.pageAccessEndpoint;
+    if (authorizationCheckPath) {
+      const authorizationResponse = await fetch(
+        apiUrl(authorizationCheckPath),
+        {
+          method: "GET",
+          credentials: "include",
+          cache: "no-store",
+        },
+      );
 
-        link.classList.toggle(
-            "sidebar-link-active",
-            isCurrentPage
-        );
+      if (authorizationResponse.status === 401) {
+        redirectToLogin();
+        return { allowed: false, reason: "unauthenticated", user: null };
+      }
 
-        if (isCurrentPage) {
-            link.setAttribute(
-                "aria-current",
-                "page"
-            );
-        } else {
-            link.removeAttribute(
-                "aria-current"
-            );
-        }
-    });
+      if (authorizationResponse.status === 403) {
+        redirectToDashboard();
+        return { allowed: false, reason: "forbidden", user: authData.user };
+      }
+
+      if (!authorizationResponse.ok) {
+        redirectToDashboard();
+        return {
+          allowed: false,
+          reason: "authorization-error",
+          user: authData.user,
+        };
+      }
+    }
+
+    setPageAccessState("allowed");
+    return { allowed: true, reason: "allowed", user: authData.user };
+  } catch (_error) {
+    redirectToLogin();
+    return { allowed: false, reason: "network-error", user: null };
+  }
+}
+
+let pageAccessPromise = performPageAccessCheck();
+
+window.AegironPageAccess = Object.freeze({
+  get ready() {
+    return pageAccessPromise;
+  },
+  recheck() {
+    pageAccessPromise = performPageAccessCheck();
+    return pageAccessPromise;
+  },
+});
+
+function updateActiveSidebarLink() {
+  if (!sidebarContainer) {
+    return;
+  }
+
+  const sidebarLinks = sidebarContainer.querySelectorAll(
+    ".sidebar-link[href]",
+  );
+  const currentPage = window.location.pathname.split("/").pop();
+
+  sidebarLinks.forEach((link) => {
+    const isCurrentPage = link.getAttribute("href") === currentPage;
+
+    link.classList.toggle("sidebar-link-active", isCurrentPage);
+
+    if (isCurrentPage) {
+      link.setAttribute("aria-current", "page");
+    } else {
+      link.removeAttribute("aria-current");
+    }
+  });
 }
 
 function setupLogoutButton() {
-    const logoutBtn = document.querySelector(".sidebar-logout-button");
-    if (!logoutBtn || logoutBtn.dataset.logoutBound) return;
-    logoutBtn.dataset.logoutBound = "true";
+  const logoutButton = document.querySelector(".sidebar-logout-button");
+  if (!logoutButton || logoutButton.dataset.logoutBound) {
+    return;
+  }
 
-    logoutBtn.addEventListener("click", async (event) => {
-        event.preventDefault();
-        try {
-            const host = window.location.hostname || "127.0.0.1";
-            await fetch(`http://${host}:3000/api/auth/logout`, {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                credentials: "include"
-            });
-        } catch (error) {
-            console.error("Logout request error:", error);
-        } finally {
-            window.location.href = "index.html";
-        }
-    });
-}
+  logoutButton.dataset.logoutBound = "true";
+  logoutButton.addEventListener("click", async (event) => {
+    event.preventDefault();
+    logoutButton.disabled = true;
 
-async function verifySession() {
     try {
-        const host = window.location.hostname || "127.0.0.1";
-        const response = await fetch(`http://${host}:3000/api/auth/me`, {
-            method: "GET",
-            credentials: "include"
-        });
-
-        if (!response.ok) {
-            window.location.href = "index.html";
-            return;
-        }
-
-        const data = await response.json();
-        const isRoot = data.user && data.user.role === "root";
-        const rootElements = document.querySelectorAll("[data-root-only]");
-        rootElements.forEach((el) => {
-            el.style.display = isRoot ? "" : "none";
-        });
-    } catch (error) {
-        window.location.href = "index.html";
+      await fetch(apiUrl("/api/auth/logout"), {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        credentials: "include",
+      });
+    } catch (_error) {
+      // The redirect still takes the user to the public entry page.
+    } finally {
+      window.location.replace("index.html");
     }
+  });
 }
 
-document.addEventListener(
-    "component:loaded",
-    (event) => {
-        if (
-            event.detail &&
-            event.detail.name === "sidebar"
-        ) {
-            updateActiveSidebarLink();
-            setupLogoutButton();
-        }
-    }
-);
+document.addEventListener("component:loaded", (event) => {
+  if (event.detail?.name !== "sidebar") {
+    return;
+  }
 
-window.addEventListener("pageshow", () => {
-    verifySession();
+  updateActiveSidebarLink();
+  setupLogoutButton();
+});
+
+window.addEventListener("pageshow", (event) => {
+  if (event.persisted) {
+    window.AegironPageAccess.recheck();
+  }
 });
 
 updateActiveSidebarLink();
 setupLogoutButton();
-verifySession();

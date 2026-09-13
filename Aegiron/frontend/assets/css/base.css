@@ -50,3 +50,8 @@ video {
     white-space: nowrap;
     border: 0;
 }
+
+body[data-page-access-state="checking"] .app-layout,
+body[data-page-access-state="denied"] .app-layout {
+    visibility: hidden;
+}

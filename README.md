@@ -31,6 +31,12 @@
    - إضافة حالة حساب `ACTIVE / DISABLED`، ومنع الدخول والجلسات القديمة للحساب المعطّل، مع زر `Disable / Enable` محمي فعلياً من السيرفر.
 13. **إعادة تعيين كلمة السر من ROOT (ROOT Reset Password - المرحلة 4.4):**
    - إضافة Action خاص بالـ ROOT لإعادة تعيين كلمة سر مستخدم موجود، وتوليد كلمة سر مؤقتة جديدة لمرة واحدة مع إبطال جلساته القديمة وإجباره يغيّرها عند أول دخول.
+14. **تأسيس Permission Matrix والـ Role-Based Authorization (المرحلة 4.5):**
+   - تحويل حماية المسارات الإدارية ومسارات الروبوت من فحص `Admin / Not Admin` إلى صلاحيات واضحة مربوطة بالدور الموجود في الـ Session، مع الحفاظ على نفس الوصول السابق بدون توسيع غير مقصود.
+15. **ربط صلاحيات الروبوت الحقيقية بالأدوار (Robot RBAC Integration - المرحلة 4.6):**
+   - ربط مسارات قراءة الروبوت الموجودة فعلياً بصلاحية `robot:read`، وإعطاء القراءة لـ `ROOT`, `ADMIN`, `OPERATOR`, و`VIEWER` حسب طبيعة المسارات، بدون إضافة أي مسار تحكم أو صلاحية غير مدعومة.
+16. **حماية الوصول إلى صفحات الـ Frontend (Frontend Page Access Guard - المرحلة 4.7):**
+   - إضافة Guard مشترك يفحص Session من `GET /api/auth/me`، ويفحص صلاحية الصفحة ROOT-only من الـ Backend نفسه، مع التعامل مع direct URL وLogout وBrowser Back وRefresh بدون تغيير حماية الـ Backend.
 
 ---
 
@@ -323,6 +329,263 @@ Normal Account
 → النظام يفرض عليه `Change Password`
 → بعد تغييرها بترجع حساباته للاستخدام الطبيعي
 
+### شو قصة المرحلة 4.5 — تأسيس Permission Matrix والـ Role-Based Authorization؟
+
+#### شو المشكلة؟
+كان عنا أدوار واضحة (`ROOT`, `ADMIN`, `OPERATOR`, `VIEWER`)، بس حماية بعض المسارات كانت بتحكي بشكل عام: *هذا Admin أو مش Admin*. هاي الطريقة بتشتغل بالبداية، بس مع زيادة الوظائف بصير صعب نعرف بالضبط أي دور مسموحله يعمل أي شغلة، وممكن بالغلط نوسع صلاحية دور أكثر من اللازم.
+
+#### شو الفرق بين الـ Role والـ Permission؟
+ببساطة:
+- **Role** هي هوية المستخدم الوظيفية، مثل `ROOT` أو `ADMIN` أو `OPERATOR` أو `VIEWER`.
+- **Permission** هي العملية المحددة اللي مسموح يعملها المستخدم، مثل `users:view` أو `robot:read`.
+
+يعني العلاقة صارت:
+```text
+المستخدم معه Role
+↓
+الـ Role مربوط بمجموعة Permissions
+↓
+المسار المحمي بفحص الـ Permission المطلوبة
+```
+
+#### كيف حليناها؟
+1. **استخرجنا الـ Matrix من المسارات الموجودة فعلياً:**
+   - مسارات User Management الحالية هي: عرض المستخدمين، إنشاء مستخدم، تغيير حالة المستخدم، وReset Password؛ وكلها خاصة بالـ ROOT.
+   - مسارات الروبوت الموجودة حالياً هي ثلاثة مسارات قراءة: قائمة الروبوتات، حالة النظام، وآخر Telemetry؛ وظلت صلاحيتها للـ `ADMIN` والـ `ROOT` مثل ما كانت مع `requireAdmin`.
+   - ما أضفنا صلاحية `robot:control` لأنه ما في Route تحكم موجود فعلياً، وما وسّعنا وصول `OPERATOR` أو `VIEWER` لمجرد إن أسماء الأدوار موجودة.
+2. **Permission constants واضحة:**
+   - `users:view` لمسار `GET /api/auth/users`.
+   - `users:create` لمسار `POST /api/auth/users`.
+   - `users:status` لمسار `PATCH /api/auth/users/:id/status`.
+   - `users:reset-password` لمسار `POST /api/auth/users/:id/reset-password`.
+   - `robot:read` لمسارات قراءة الروبوت الثلاثة الحالية.
+3. **مصفوفة صلاحيات المرحلة 4.5 وقتها:**
+
+| الـ Role | الـ Permissions الفعلية | المسارات التي بتستخدمها |
+|---|---|---|
+| `ROOT` | `users:view`, `users:create`, `users:status`, `users:reset-password`, `robot:read` | كل مسارات User Management الحالية + مسارات قراءة الروبوت |
+| `ADMIN` | `robot:read` | قائمة الروبوتات، System Status، Latest Telemetry |
+| `OPERATOR` | ما في Permission مرتبطة بمسار Role-protected موجود حالياً | ما في Robot control Route موجود بهذه المرحلة |
+| `VIEWER` | ما في Permission مرتبطة بمسار Role-protected موجود حالياً | ما في Route قراءة مفعّل لهذا الدور حالياً ضمن الصلاحيات السابقة |
+| `USER` القديم | ما في Permissions | لا يوجد وصول لمسارات Role-protected |
+
+   - مسارات `/api/auth/me` و`/api/auth/logout` و`/api/auth/change-password` بتظل محمية بـ `requireAuth` لأنها عمليات خاصة بأي مستخدم مسجل دخوله، مش صلاحيات إدارية حسب الدور.
+   - ملاحظة: جزء صلاحيات Robot في هذا الجدول كان يمثل نهاية المرحلة 4.5 قبل ما نعمل Integration الفعلي في المرحلة 4.6. المصفوفة الحالية لمسارات الروبوت موثقة بالتفصيل في قسم المرحلة 4.6 أدناه.
+   - `/api/auth/login` و`/api/health` مسارات عامة، لذلك ما دخلناها في Permission Matrix.
+4. **Middleware عام وقابل للتوسع:**
+   - أضفنا `requirePermission(permission)`، وهو بفحص الدور الموجود داخل `request.auth.user` بعد ما `requireAuth` يجيبه من الـ Session.
+   - أضفنا `requireRole(...)` كـ helper عام للحالات اللي تحتاج فحص Role مباشر.
+   - `requireAdmin` و`requireRoot` ظلوا موجودين كـ wrappers متوافقة مع الكود القديم، وما صار في كسر لأي import مستقبلي أو سلوك سابق.
+5. **الحماية من Privilege Escalation:**
+   - الـ Middleware ما بقرأ `role` من `request.body` أو `query` أو `URL`؛ القرار كله مبني على User المرتبط بالـ Session المحققة.
+   - إرسال `role: ROOT` يدوياً مع الطلب ما بغيّر صلاحية صاحب الجلسة ولا بمرره لمسار غير مسموح.
+   - الـ ROOT مش bypass عام لكل شيء؛ أخذ الصلاحيات المحددة بالـ Matrix بشكل صريح، وهي الصلاحيات الفعلية الموجودة حالياً.
+
+#### شو المسارات اللي تغيرت؟
+
+| المسار | التغيير |
+|---|---|
+| `Aegiron/backend/src/routes/auth.routes.js` | استبدال `requireRoot` في مسارات User Management بـ `requirePermission` مع Permission مختلفة لكل عملية. |
+| `Aegiron/backend/src/routes/robot.routes.js` | استبدال `requireAdmin` في مسارات قراءة الروبوت بـ `requirePermission(PERMISSIONS.ROBOT_READ)`. |
+| `Aegiron/backend/src/middleware/authorization.middleware.js` | إضافة Roles وPermissions والـ Matrix و`requirePermission` و`requireRole`، مع إبقاء wrappers القديمة للتوافق. |
+
+*(ما عدّلنا Frontend، وما أضفنا Schema أو Migration؛ هاي مرحلة Backend Authorization foundation فقط.)*
+
+#### كيف بتم السيناريو كامل؟
+`Session User`
+→ `requireAuth` يتحقق من الجلسة والحساب
+→ `request.auth.user.role` يحدد الـ Role الحقيقي
+→ `requirePermission` بفحص الـ Permission المطلوبة للمسار
+→ إذا مسموح: الطلب بكمل
+→ إذا الدور غير مسموح: `403 Forbidden`
+→ إذا ما في Session: `401 Unauthorized`
+
+### شو قصة المرحلة 4.6 — ربط صلاحيات الروبوت الحقيقية بالأدوار؟
+
+#### شو المشكلة؟
+في المرحلة 4.5 أسسنا نظام الـ Permission Matrix، بس مسارات الروبوت كانت لسه مربوطة عملياً بفكرة `requireAdmin`: يا أدمن يا ممنوع. هذا ما بوضح الفرق بين واحد بده يقرأ حالة الروبوت، وواحد بده يعمل تحكم أو تعديل — خصوصاً إننا لازم نبني الصلاحيات على المسارات الموجودة فعلياً، مش على وظائف مستقبلية من عندنا.
+
+#### شو الفرق بين Robot Authentication وRobot Authorization؟
+ببساطة:
+- **Robot Authentication:** السيرفر يتأكد مين صاحب الطلب. `requireAuth` بفحص الـ Session والكوكي، وبجيب المستخدم الحالي وحالة حسابه من السيرفر. إذا ما في Session صالحة، النتيجة `401 Unauthorized`.
+- **Robot Authorization:** بعد ما عرفنا مين المستخدم، `requirePermission(PERMISSIONS.ROBOT_READ)` بفحص شو مسموح لهذا الدور يعمل. إذا الجلسة صحيحة بس الدور ما معه الصلاحية، النتيجة `403 Forbidden`.
+
+يعني المسار صار يمشي بهذا الترتيب:
+```text
+Session
+↓
+Authentication عبر requireAuth
+↓
+Role من request.auth.user.role
+↓
+Permission عبر requirePermission
+↓
+Robot Route
+```
+
+#### شو طلع معنا من فحص مسارات الروبوت الحقيقية؟
+عملنا Inventory من الكود نفسه، ولقينا 3 مسارات Robot فقط:
+
+| Method | Path | الحماية الحالية | السلوك | الهدف |
+|---|---|---|---|---|
+| `GET` | `/api/robots` | `requireAuth` + `robot:read` | قراءة قائمة الروبوتات | عرض الروبوتات الموجودة |
+| `GET` | `/api/robots/:robotId/system-status` | `requireAuth` + `robot:read` | قراءة حالة النظام والـ Subsystems | متابعة صحة الروبوت |
+| `GET` | `/api/robots/:robotId/telemetry/latest` | `requireAuth` + `robot:read` | قراءة آخر Telemetry | متابعة آخر بيانات التشغيل |
+
+وما لقينا حالياً أي API فعلي لـ `Camera` أو `Command` أو `Control` أو `Movement`، وما في أي `POST` أو `PUT` أو `PATCH` أو `DELETE` لمسارات الروبوت. عشان هيك ما أضفنا `robot:control` ولا أي Permission نظرية مش مدعومة بكود موجود.
+
+#### كيف حليناها؟
+1. **استخدمنا الـ Permission الموجودة بدل اختراع نظام ثاني:**
+   - كل المسارات الثلاثة هي قراءة فقط، فاستعملنا `robot:read` الموجودة من المرحلة 4.5.
+   - `ROOT`, `ADMIN`, `OPERATOR`, و`VIEWER` صار معهم صلاحية القراءة.
+   - `USER` ما معه أي صلاحية Robot.
+2. **انتقلنا من `requireAdmin` إلى Permission-based access:**
+   - مسارات الروبوت صارت تستخدم `requirePermission(PERMISSIONS.ROBOT_READ)` بعد `requireAuth`.
+   - عرفنا Middleware واحد `requireRobotRead` وأعدنا استخدامه على المسارات الثلاثة، عشان تكون الحماية واضحة وسهلة للمراجعة.
+3. **حافظنا على السلوك الإداري الموجود:**
+   - `ROOT` و`ADMIN` ظلوا قادرين يقرأوا مسارات الروبوت مثل قبل.
+   - توسيع القراءة لـ `OPERATOR` و`VIEWER` كان مقصوداً ومحدوداً بالقراءة، لأن كل الـ endpoints الحقيقية الحالية Read-only.
+   - ما وسّعنا أي User Management permission، وما أضفنا تحكم بالروبوت أو تعديل أو حذف.
+
+#### Permission Matrix النهائية لمسارات الروبوت
+
+| Role | Permission | Robot Capability |
+|---|---|---|
+| `ROOT` | `robot:read` | قراءة قائمة الروبوتات، System Status، وLatest Telemetry |
+| `ADMIN` | `robot:read` | قراءة قائمة الروبوتات، System Status، وLatest Telemetry |
+| `OPERATOR` | `robot:read` | قراءة قائمة الروبوتات، System Status، وLatest Telemetry |
+| `VIEWER` | `robot:read` | قراءة قائمة الروبوتات، System Status، وLatest Telemetry |
+| `USER` | لا يوجد | لا وصول لمسارات الروبوت المحمية |
+
+وبالنسبة لصلاحيات User Management، ظلت مثل المرحلة 4.5: صلاحيات `users:view`, `users:create`, `users:status`, و`users:reset-password` للـ `ROOT` فقط.
+
+#### كيف تأكدنا من الحماية؟
+- القرار كله مأخوذ من `request.auth.user.role` بعد التحقق من الـ Session؛ ما بنقرأ Role من `request.body` أو `request.query` أو `request.params`.
+- إرسال `role=ROOT` من الـ query مع Session لمستخدم `USER` ظل يرجع `403`، وما عمل Privilege Escalation.
+- ما في Shortcut من نوع `ROOT bypasses everything`; الـ ROOT داخل الـ Matrix بصلاحيات واضحة ومراجعة.
+- ما أضفنا Frontend Permissions UI، ولا Schema أو Migration؛ التغيير Backend Authorization فقط.
+
+#### كيف فحصناها؟
+1. فحصنا Syntax لسكربت الاختبار وملفات Middleware وRoutes، وكلها مرت بدون أخطاء.
+2. شغّلنا `/tmp/aegiron-phase46-test.mjs` فعلياً:
+   - `ROOT`, `ADMIN`, `OPERATOR`, و`VIEWER` أخذوا `2xx` على المسارات الثلاثة.
+   - `USER` أخذ `403 Forbidden`.
+   - الطلب بدون Session أخذ `401 Unauthorized`.
+   - محاولات تزوير Role من `body/query/params` ما غيّرت القرار.
+   - Inventory أكد وجود 3 `GET` فقط، بدون command/control mutation route.
+   - النتيجة: `6/6 Robot RBAC groups passed`.
+3. شغّلنا Regression للمراحل السابقة:
+   - Authorization/Permission Matrix regression: `8/8` مجموعات ناجحة.
+   - Phase 4.3: `13/13` اختبار ناجح.
+   - Phase 4.4: `10/10` اختبارات ناجحة.
+
+*(ملاحظة: نتائج Phase 4.5 القديمة كانت قبل ربط قراءة الروبوت للأدوار `OPERATOR` و`VIEWER`. Phase 4.6 حدّثت هذا الجزء فقط بناءً على Inventory الحقيقي للمسارات، بينما بقيت صلاحيات User Management كما هي.)*
+
+### شو قصة المرحلة 4.7 — Frontend Page Access Guard؟
+
+#### شو المشكلة؟
+الـ Backend كان محمي صح، بس أي شخص بقدر يكتب رابط صفحة محمية مباشرة بالمتصفح، والواجهة ما كان عندها Guard مشترك واضح لكل الصفحات. كمان كان لازم نفرّق بين حالتين:
+- واحد مش مسجل دخول أصلاً، وهذا لازم يرجع على Login.
+- واحد مسجل دخول بس بحاول يفتح صفحة مش مسموحله فيها، وهذا لازم يرجع على Dashboard، مش على Login.
+
+#### شو الفرق بين Frontend Page Guard وBackend Authorization؟
+ببساطة:
+- **Frontend Page Guard:** بترتّب تجربة المستخدم وبتمنعه من رؤية الصفحة الغلط أو يضل على شاشة قديمة بعد Logout.
+- **Backend Authorization:** هو القرار الأمني الحقيقي؛ السيرفر نفسه بفحص الـ Session والـ Role/Permission قبل كل API.
+
+يعني القاعدة هي:
+> الواجهة بتمنع المستخدم من الوصول للمكان الغلط وتجعل التجربة مرتبة، بس القرار الأمني الحقيقي بظل بالسيرفر.
+
+#### Page Inventory — شو الصفحات الموجودة فعلياً؟
+قرأنا كل صفحات `Aegiron/frontend/` وصنّفناها حسب استخدامها الحالي:
+
+| الصفحة | النوع | الحماية المطلوبة | API/Permission خلفها |
+|---|---|---|---|
+| `index.html` | Public | لا تحتاج Login؛ صفحة الدخول | `POST /api/auth/login` عند الإرسال |
+| `dashboard.html` | Protected | أي Session صالحة | لا يوجد Page-specific Permission حالياً |
+| `live-monitoring.html` | Protected | أي Session صالحة | لا يوجد Page-specific Permission حالياً |
+| `alerts.html` | Protected | أي Session صالحة | لا يوجد Page-specific Permission حالياً |
+| `telemetry.html` | Protected | أي Session صالحة | لا يوجد Page-specific Permission حالياً |
+| `system-status.html` | Protected | أي Session صالحة | لا يوجد Page-specific Permission حالياً |
+| `detection-details.html` | Protected | أي Session صالحة | لا يوجد Page-specific Permission حالياً |
+| `user-management.html` | ROOT-only / Permission-restricted | Session صالحة + Permission `users:view` | `GET /api/auth/users`، والـ Backend Matrix بتحصرها بالـ ROOT |
+
+كل الصفحات المحمية فعلياً فيها Sidebar، لذلك دخلت تحت الـ Guard المشترك. ما أضفنا restrictions نظرية لصفحات ما إلها Permission مستقلة بالكود الحالي.
+
+#### كيف حليناها؟
+1. **Guard مشترك داخل `sidebar.js`:**
+   - عند فتح أي صفحة فيها Sidebar، الواجهة بتطلب `GET /api/auth/me` مع `credentials: "include"` و`cache: "no-store"`.
+   - `401 Unauthorized` أو عدم وجود User → `index.html`.
+   - إذا الـ Session صحيحة، الصفحة العامة المحمية بتفتح لكل الأدوار الموجودة حالياً.
+2. **فحص Permission حقيقي لصفحة User Management:**
+   - أضفنا على `user-management.html` نقطة فحص `data-page-access-endpoint="/api/auth/users"`.
+   - الـ Guard بطلب الـ API الموجود أصلاً؛ إذا رجع `403 Forbidden` لغير ROOT، بحوّل المستخدم إلى `dashboard.html`.
+   - إذا رجع `200 OK` للـ ROOT، الصفحة بتكمل تحميل جدول المستخدمين.
+   - هيك ما اخترعنا Permission mapping ثاني بالـ Frontend وما اعتمدنا على اسم مستخدم.
+3. **التعامل مع الـ Sidebar:**
+   - عنصر `User Management` الموجود أصلاً وعليه `data-root-only` بظل مخفي لغير ROOT لتحسين التجربة.
+   - هذا الإخفاء مش Security؛ الـ direct URL محمي بفحص Backend Permission، والـ API نفسه محمي على السيرفر.
+4. **Browser Back وRefresh:**
+   - صفحات الـ Frontend المحمية تبدأ بحالة `checking`، والـ App shell بظل مخفي لحد ما يخلص فحص الـ Backend.
+   - عند رجوع صفحة من Back/Browser Cache (`pageshow` مع `persisted`) بنعيد فحص `/me` من السيرفر.
+   - بعد Logout بنستخدم `location.replace("index.html")`، وأي صفحة قديمة ترجع بالـ Back أو Refresh بتنرفض إذا الـ Session ملغية.
+5. **توافق User Management:**
+   - `user-management.js` صار ينتظر نتيجة الـ Guard المشتركة ويأخذ User ID من `/me`، بدل ما يعيد فحص Role محلي منفصل.
+   - ما تغيرت عمليات Create أو Disable/Enable أو Reset Password.
+
+#### كيف بتم السيناريو كامل؟
+```text
+Unauthenticated
+↓
+أي صفحة محمية
+↓
+GET /api/auth/me -> 401
+↓
+Redirect إلى index.html
+
+Authenticated
+↓
+صفحة عادية
+↓
+Access granted
+
+Authenticated غير ROOT
+↓
+user-management.html
+↓
+GET /api/auth/users -> 403
+↓
+Redirect إلى dashboard.html
+
+ROOT
+↓
+user-management.html
+↓
+GET /api/auth/users -> 200
+↓
+Access granted
+```
+
+#### كيف فحصناها؟
+1. شغّلنا Chrome headless فعلياً عبر `/tmp/aegiron-phase47-browser-test.mjs`، والنتيجة:
+   - Unauthenticated → Dashboard: Redirect إلى Login.
+   - ROOT / ADMIN / OPERATOR / VIEWER → Dashboard: Access granted.
+   - ADMIN / OPERATOR / VIEWER → User Management: `403` من الـ Permission probe ثم Redirect إلى Dashboard.
+   - ROOT → User Management: Access granted بعد `GET /api/auth/users -> 200`.
+   - Unauthenticated → User Management: Redirect إلى Login.
+   - Sidebar link: ظاهر للـ ROOT ومخفي للأدوار الأخرى.
+   - Browser Back بعد Logout: ما كشف صفحة محمية.
+   - Refresh بعد Logout: رجع إلى Login.
+   - النتيجة: `12/12 Browser Page Guard tests passed`.
+2. شغّلنا Backend regression بدون أي تعديل على Authorization:
+   - Permission Matrix: `8/8`.
+   - Robot RBAC: `6/6`.
+   - Disable/Enable: `13/13`.
+   - Reset Password: `10/10`.
+3. فحصنا Syntax للـ Guard وUser Management واختبار Chrome، وكلها مرت بدون أخطاء.
+
+*(ما عدّلنا Backend routes أو Permissions أو Schema أو Migration، وما أضفنا أي Permissions UI أو Role Management UI.)*
+
 ---
 
 ## 2️⃣ الشرح الثاني: قصة جلسة الروبوت والتعارف (ESP32 Handshake)
@@ -365,6 +628,9 @@ Normal Account
 | **زر Create User للـ ROOT — المرحلة 4.2** | فتح Modal لإنشاء مستخدم، حصر الأدوار بـ `ADMIN/OPERATOR/VIEWER`، إرسال الطلب للـ API الموجود، عرض كلمة السر المؤقتة داخل Success state وتحديث الجدول بدون Refresh كامل. | `Aegiron/frontend/user-management.html`, `Aegiron/frontend/assets/js/pages/user-management.js`, و `Aegiron/frontend/assets/css/pages/user-management.css` |
 | **تعطيل وتفعيل المستخدم — المرحلة 4.3** | إضافة حالة `ACTIVE / DISABLED`، مسار PATCH محمي بـ `requireAuth + requireRoot`، منع Login والجلسات القديمة للحساب المعطّل، ومنع ROOT من تعطيل نفسه، مع تحديث الواجهة مباشرة وبدون Delete functionality. | `Aegiron/backend/src/services/auth.service.js`, `src/controllers/auth.controller.js`, `src/routes/auth.routes.js`, `Aegiron/backend/src/middleware/auth.middleware.js` (التحقق الموجود)، `Aegiron/backend/src/middleware/authorization.middleware.js` (`requireRoot` الموجود)، `Aegiron/frontend/user-management.html`, `assets/js/pages/user-management.js`, و `assets/css/pages/user-management.css` |
 | **إعادة تعيين كلمة السر من ROOT — المرحلة 4.4** | إضافة مسار POST محمي لإعادة تعيين كلمة سر مستخدم موجود، توليد Temporary Password جديدة، تخزين الـ Hash فقط، تفعيل `mustChangePassword`، إبطال Sessions القديمة، وعرض الكلمة مرة واحدة بالواجهة مع منع ROOT من Reset حسابه الحالي. | `Aegiron/backend/src/services/auth.service.js`, `src/controllers/auth.controller.js`, `src/routes/auth.routes.js`, `Aegiron/frontend/user-management.html`, `assets/js/pages/user-management.js`, و `assets/css/pages/user-management.css` |
+| **Permission Matrix والـ Role-Based Authorization — المرحلة 4.5** | الملف `authorization.middleware.js` صار مصدر تعريف الـ Permissions والـ Role Matrix، وسبب التغيير هو فصل الدور عن العملية المطلوبة. `requirePermission` يستخدمه User Management وRobot routes، بينما `requireAdmin` و`requireRoot` ظلوا wrappers للتوافق مع أي كود قديم. | `Aegiron/backend/src/middleware/authorization.middleware.js`, `Aegiron/backend/src/routes/auth.routes.js`, و `Aegiron/backend/src/routes/robot.routes.js` |
+| **Robot RBAC Integration — المرحلة 4.6** | ربط مسارات الروبوت الثلاثة الموجودة فعلياً بصلاحية `robot:read` عبر `requireAuth` ثم `requirePermission`، وإعطاء القراءة للأدوار `ROOT`, `ADMIN`, `OPERATOR`, و`VIEWER` بدون إضافة صلاحية تحكم أو Route جديدة. | `Aegiron/backend/src/middleware/authorization.middleware.js` و `Aegiron/backend/src/routes/robot.routes.js` |
+| **Frontend Page Access Guard — المرحلة 4.7** | إضافة Guard مشترك يفحص `/api/auth/me` لكل صفحات الـ Sidebar، ويستخدم `GET /api/auth/users` كفحص Permission حقيقي لصفحة `user-management.html`، مع إخفاء App shell أثناء الفحص وإعادة التحقق عند Browser Back. | `Aegiron/frontend/assets/js/components/sidebar.js`, `Aegiron/frontend/assets/js/pages/user-management.js`, `Aegiron/frontend/assets/css/base.css`, وصفحات الـ Frontend المحمية ذات `data-page-access-state` |
 
 ---
 
@@ -635,6 +901,50 @@ done
 11. اعمل Logout وتأكد إن `/api/auth/me` بعده برجع `401 Unauthorized`.
 12. تأكد إن الفحص ما فيه أي `DELETE endpoint` أو `Delete button` أو DELETE request، وإنه ما انحذف أي سجل من جدول `users`.
 
+### الخطوة 13: فحص المرحلة 4.5 وقت تنفيذها — Permission Matrix والـ Role-Based Authorization
+*(هذا الفحص يوثق حالة Permission Foundation قبل Phase 4.6. للفحص الحالي لمسارات الروبوت، استخدم الخطوة 14 لأن `OPERATOR` و`VIEWER` صار معهم `robot:read` للقراءة فقط.)*
+1. شغّل اختبار الصلاحيات من Backend:
+   ```bash
+   cd Aegiron/backend
+   node --check /tmp/aegiron-phase45-test.mjs
+   node /tmp/aegiron-phase45-test.mjs
+   ```
+2. افحص الأدوار الأربعة (`ROOT`, `ADMIN`, `OPERATOR`, `VIEWER`) وتأكد إن كل واحد بيوصل فقط للمسارات الموجودة والمسموحة حسب الـ Matrix.
+3. افحص إن كل Route محمي بيرجع `200 OK` للدور المسموح، `403 Forbidden` للدور غير المسموح، و`401 Unauthorized` بدون Session.
+4. افحص User Management routes الأربعة، ومسارات Robot القراءة الثلاثة، بدون إضافة Routes أو Permissions لوظائف مش موجودة.
+5. ابعث `role: ROOT` من `body` أو `query` مع Session `OPERATOR` أو `VIEWER`، وتأكد إن الطلب بضل مرفوض وما بصير أي Privilege Escalation.
+6. شغّل Regression checks للمراحل السابقة، وتأكد إن Login و`/me` وLogout وCreate User وDisable وEnable وReset Password ما انكسروا.
+7. راجع الـ Backend source وتأكد إن Authorization middleware بقرأ Role من `request.auth.user` فقط، وما فيه Delete functionality أو أي واجهة Permissions جديدة.
+
+### الخطوة 14: فحص المرحلة 4.6 — Robot RBAC Integration
+1. شغّل فحص الـ Syntax والاختبار الحقيقي من Backend:
+   ```bash
+   cd Aegiron/backend
+   node --check /tmp/aegiron-phase46-test.mjs
+   node /tmp/aegiron-phase46-test.mjs
+   ```
+2. راجع Inventory مسارات الروبوت وتأكد إن الموجود فعلياً 3 مسارات `GET` قراءة فقط:
+   `/api/robots`، و`/api/robots/:robotId/system-status`، و`/api/robots/:robotId/telemetry/latest`.
+3. افحص إن `ROOT`, `ADMIN`, `OPERATOR`, و`VIEWER` بيوصلوا للمسارات الثلاثة بـ `2xx`، وإن `USER` بياخذ `403 Forbidden`، والطلب بدون Session بياخذ `401 Unauthorized`.
+4. ابعث `role: ROOT` من `body` أو `query` أو `params` مع Session لدور أقل، وتأكد إن القرار بظل مبني على `request.auth.user.role` وما بصير Privilege Escalation.
+5. راجع الـ source وتأكد إن ما انضاف أي `POST` أو `PUT` أو `PATCH` أو `DELETE` للروبوت، وما انضافت `robot:control` بدون Route حقيقية تدعمها.
+6. شغّل Regression checks للمراحل السابقة وتأكد إن Login و`/me` وLogout وUser Management وDisable/Enable وReset Password ظلوا شغالين.
+
+### الخطوة 15: فحص المرحلة 4.7 — Frontend Page Access Guard
+1. شغّل Backend وFrontend حسب الخطوات السابقة، وبعدها شغّل اختبار المتصفح الحقيقي:
+   ```bash
+   cd Aegiron/backend
+   node --check /tmp/aegiron-phase47-browser-test.mjs
+   node /tmp/aegiron-phase47-browser-test.mjs
+   ```
+2. افحص إن `index.html` Public، وإن صفحات Dashboard وLive Monitoring وAlerts وTelemetry وSystem Status وDetection Details محمية بـ `GET /api/auth/me`.
+3. جرّب الدخول المباشر إلى `dashboard.html` و`user-management.html` بدون Session، وتأكد إنك بترجع إلى `index.html`.
+4. جرّب ROOT على Dashboard وUser Management، وتأكد إن الوصول مسموح وإن رابط User Management ظاهر بالـ Sidebar.
+5. جرّب `ADMIN`, `OPERATOR`, و`VIEWER` على Dashboard، وتأكد إن الوصول مسموح وإن رابط User Management مخفي.
+6. جرّب نفس الأدوار على `user-management.html` مباشرة، وتأكد إنهم بياخذوا `403` من `GET /api/auth/users` وبيرجعوا إلى Dashboard، بدون تحويلهم إلى Login.
+7. اعمل Logout، وبعدها Browser Back وRefresh، وتأكد إن الصفحة المحمية القديمة ما بترجع قابلة للاستخدام.
+8. شغّل Backend regression checks للمراحل 4.3 و4.4 و4.5 و4.6 وتأكد إن الـ Authorization الحقيقي ما تغير.
+
 ---
 
 ## 5️⃣ النتائج الحية الفعلية التي تم تشغيلها والتأكد منها على هذا الجهاز 👁️
@@ -763,6 +1073,61 @@ done
    Chrome headless UI -> 6/6 اختبارات ناجحة (Action، Confirmation، Success state، Copy، التخزين، Close/Refresh، ADMIN، Logout)
    localStorage وsessionStorage -> لا تحتوي Temporary Password
    فحص Delete -> لا يوجد DELETE endpoint أو Delete controller أو Delete button أو DELETE request، وما انحذف أي record من users
+   ```
+
+12. **فحص المرحلة 4.5 من الـ Backend وقت تنفيذها (Permission Matrix & Authorization Results):**
+   ```text
+   node --check /tmp/aegiron-phase45-test.mjs -> ناجح
+   ROOT -> User Management routes نجحت، وRobot read routes نجحت
+   ADMIN -> Robot read routes نجحت، وUser Management routes رجعت 403 Forbidden
+   OPERATOR -> Login و/me نجحوا، وUser Management وRobot routes رجعت 403 Forbidden
+   VIEWER -> Login و/me نجحوا، وUser Management وRobot routes رجعت 403 Forbidden
+   بدون Authentication -> User Management وRobot routes رجعت 401 Unauthorized
+   role: ROOT من body/query -> ما غيّر صلاحيات OPERATOR أو VIEWER
+   Permission Matrix suite -> 8/8 مجموعات اختبارات ناجحة
+   Phase 4.3 regression -> 13/13 اختبارات ناجحة
+   Phase 4.4 regression -> 10/10 اختبارات ناجحة
+   Frontend -> ما تم إضافة أي UI أو صفحة Permissions
+   ```
+
+13. **فحص المرحلة 4.6 من الـ Backend (Robot RBAC Integration Results):**
+   ```text
+   node --check /tmp/aegiron-phase45-test.mjs -> ناجح
+   node --check /tmp/aegiron-phase46-test.mjs -> ناجح
+   authorization.middleware.js وrobot.routes.js -> Syntax ناجح
+   Inventory -> 3 Robot GET endpoints قراءة فقط، بدون Camera/Command/Control/Movement route إضافي
+   ROOT -> المسارات الثلاثة رجعت 2xx
+   ADMIN -> المسارات الثلاثة رجعت 2xx
+   OPERATOR -> المسارات الثلاثة رجعت 2xx
+   VIEWER -> المسارات الثلاثة رجعت 2xx
+   USER -> 403 Forbidden على المسارات الثلاثة
+   بدون Authentication -> 401 Unauthorized على المسارات الثلاثة
+   body/query/params role forgery -> ما غيّرت صلاحيات Session وما صار Privilege Escalation
+   Robot mutation routes -> لا يوجد POST أو PUT أو PATCH أو DELETE
+   Robot RBAC suite -> 6/6 مجموعات اختبارات ناجحة
+   Authorization/Permission Matrix regression -> 8/8 مجموعات اختبارات ناجحة
+   Phase 4.3 regression -> 13/13 اختبارات ناجحة
+   Phase 4.4 regression -> 10/10 اختبارات ناجحة
+   Frontend -> ما تم إضافة أي Robot Permissions UI أو Role Management UI
+   ```
+
+14. **فحص المرحلة 4.7 من المتصفح والـ Backend (Frontend Page Guard Results):**
+   ```text
+   node --check /tmp/aegiron-phase47-browser-test.mjs -> ناجح
+   ROOT -> Dashboard وUser Management مسموحين
+   ADMIN -> Dashboard مسموح، وUser Management مرفوض ويرجع إلى Dashboard
+   OPERATOR -> Dashboard مسموح، وUser Management مرفوض ويرجع إلى Dashboard
+   VIEWER -> Dashboard مسموح، وUser Management مرفوض ويرجع إلى Dashboard
+   بدون Authentication -> Dashboard وUser Management يرجعوا إلى index.html
+   Sidebar User Management link -> ظاهر للـ ROOT ومخفي لغير ROOT
+   Browser Back بعد Logout -> لا يمكن استخدام الصفحة المحمية القديمة
+   Refresh بعد Logout -> رجوع إلى Login
+   Chrome headless Page Guard suite -> 12/12 اختبارات ناجحة
+   Permission Matrix regression -> 8/8 مجموعات اختبارات ناجحة
+   Robot RBAC regression -> 6/6 مجموعات اختبارات ناجحة
+   Phase 4.3 regression -> 13/13 اختبارات ناجحة
+   Phase 4.4 regression -> 10/10 اختبارات ناجحة
+   Backend source -> لم تتم إضافة Permissions أو Routes جديدة
    ```
 
 ---
