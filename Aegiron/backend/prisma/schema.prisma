@@ -14,7 +14,9 @@ model User {
   email               String?   @unique @db.VarChar(254)
   passwordHash        String    @map("password_hash") @db.VarChar(255)
   displayName         String    @map("display_name") @db.VarChar(100)
+  role                UserRole  @default(USER)
   isActive            Boolean   @default(true) @map("is_active")
+  mustChangePassword  Boolean   @default(false) @map("must_change_password")
   failedLoginAttempts Int       @default(0) @map("failed_login_attempts")
   lockedUntil         DateTime? @map("locked_until") @db.Timestamptz(3)
   lastLoginAt         DateTime? @map("last_login_at") @db.Timestamptz(3)
@@ -25,6 +27,17 @@ model User {
       auditLogs AuditLog[]
   @@map("users")
 }
+
+enum UserRole {
+  ROOT     @map("root")
+  ADMIN    @map("admin")
+  OPERATOR @map("operator")
+  VIEWER   @map("viewer")
+  USER     @map("user")
+
+  @@map("user_role")
+}
+
 model AuthSession {
   id         String    @id @default(uuid()) @db.Uuid
   userId     String    @map("user_id") @db.Uuid
@@ -46,11 +59,12 @@ model Robot {
   name      String   @db.VarChar(100)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
- cameras Camera[]
+ cameras           Camera[]
    telemetrySamples TelemetrySample[]
-  subsystems       Subsystem[]
+  subsystems        Subsystem[]
   @@map("robots")
 }
+
 model Camera {
   id        String   @id @default(uuid()) @db.Uuid
   robotId   String   @map("robot_id") @db.Uuid

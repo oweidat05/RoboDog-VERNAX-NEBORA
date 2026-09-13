@@ -18,15 +18,41 @@ async function main() {
     },
     update: {
       displayName: adminDisplayName,
+      role: "ADMIN",
       isActive: true,
     },
     create: {
       username: adminUsername,
       displayName: adminDisplayName,
       passwordHash: adminPasswordHash,
+      role: "ADMIN",
       isActive: true,
     },
   });
+
+  const rootUsername = process.env.ROOT_USERNAME?.trim().toLowerCase();
+  const rootDisplayName = process.env.ROOT_DISPLAY_NAME?.trim();
+  const rootPassword = process.env.ROOT_PASSWORD;
+  if (rootUsername && rootDisplayName && rootPassword) {
+    const rootPasswordHash = await hashPassword(rootPassword);
+    await prisma.user.upsert({
+      where: {
+        username: rootUsername,
+      },
+      update: {
+        displayName: rootDisplayName,
+        role: "ROOT",
+        isActive: true,
+      },
+      create: {
+        username: rootUsername,
+        displayName: rootDisplayName,
+        passwordHash: rootPasswordHash,
+        role: "ROOT",
+        isActive: true,
+      },
+    });
+  }
   const robot = await prisma.robot.upsert({
     where: {
       code: "AEGIRON-01",

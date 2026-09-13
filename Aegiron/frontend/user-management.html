@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AEGIRON | User Management</title>
+    <link
+      rel="icon"
+      type="image/png"
+      href="assets/images/logo/aegiron-brand-mark.png"
+    />
+
+    <link rel="stylesheet" href="assets/css/base.css" />
+    <link rel="stylesheet" href="assets/css/layouts/app-shell.css" />
+    <link rel="stylesheet" href="assets/css/components/sidebar.css" />
+    <link rel="stylesheet" href="assets/css/components/page-header.css" />
+    <link rel="stylesheet" href="assets/css/components/action-button.css" />
+    <link rel="stylesheet" href="assets/css/components/panel.css" />
+    <link rel="stylesheet" href="assets/css/components/data-table.css" />
+    <link rel="stylesheet" href="assets/css/pages/user-management.css" />
+
+    <script src="assets/js/components/sidebar.js" defer></script>
+    <script src="assets/js/components/component-loader.js" defer></script>
+    <script src="assets/js/components/live-datetime.js" defer></script>
+    <script src="assets/js/pages/user-management.js" defer></script>
+  </head>
+
+  <body>
+    <div class="app-layout">
+      <aside
+        class="sidebar"
+        data-sidebar-container
+        data-component-src="components/sidebar.html"
+        data-component-name="sidebar"
+      ></aside>
+
+      <main class="app-main user-management-main">
+        <header class="page-header">
+          <div class="page-heading">
+            <h1 class="page-title">User Management</h1>
+            <p class="page-subtitle">
+              ROOT Control Center — System Users Overview
+            </p>
+          </div>
+
+          <div
+            class="system-meta"
+            data-system-meta-container
+            data-component-src="components/system-meta.html"
+            data-component-name="system-meta"
+          ></div>
+        </header>
+
+        <section class="panel user-management-panel" aria-label="System Users List">
+          <header class="user-management-header">
+            <h2 class="user-management-title">System Users</h2>
+            <div class="user-management-header-actions">
+              <span class="user-count-badge" id="users-count-badge">—</span>
+              <button
+                class="action-button create-user-button"
+                id="open-create-user-button"
+                type="button"
+              >
+                <span class="create-user-button-icon" aria-hidden="true">+</span>
+                <span>Create User</span>
+              </button>
+            </div>
+          </header>
+
+          <div
+            class="user-management-feedback"
+            id="user-management-feedback"
+            role="status"
+            aria-live="polite"
+            hidden
+          ></div>
+
+          <div class="data-table-scroll">
+            <table class="data-table">
+              <caption class="visually-hidden">
+                Registered system users list
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Username</th>
+                  <th scope="col">Display Name</th>
+                  <th scope="col">Role</th>
+                  <th scope="col">Must Change Password</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Created At</th>
+                  <th scope="col">Action</th>
+                </tr>
+              </thead>
+              <tbody id="users-table-body">
+                <tr>
+                  <td colspan="7" class="user-table-empty">
+                    Loading users list...
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section
+          class="create-user-modal"
+          id="create-user-modal"
+          aria-hidden="true"
+          hidden
+        >
+          <div class="create-user-modal-backdrop" data-create-user-dismiss></div>
+
+          <div
+            class="create-user-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="create-user-dialog-title"
+            tabindex="-1"
+          >
+            <header class="create-user-dialog-header">
+              <div>
+                <h2 class="create-user-dialog-title" id="create-user-dialog-title">
+                  Create User
+                </h2>
+                <p class="create-user-dialog-subtitle">
+                  Add a system user with a temporary password.
+                </p>
+              </div>
+              <button
+                class="create-user-close-button"
+                type="button"
+                aria-label="Close Create User"
+                data-create-user-close
+              >
+                <span aria-hidden="true">×</span>
+              </button>
+            </header>
+
+            <div class="create-user-form-view" id="create-user-form-view">
+              <form id="create-user-form" novalidate>
+                <div
+                  class="create-user-message create-user-error"
+                  id="create-user-error"
+                  role="alert"
+                  aria-live="assertive"
+                  hidden
+                ></div>
+
+                <fieldset class="create-user-fields" data-create-user-fields>
+                  <legend class="visually-hidden">New user details</legend>
+
+                  <div class="create-user-field">
+                    <label class="create-user-label" for="create-user-username">
+                      Username
+                    </label>
+                    <input
+                      class="create-user-input"
+                      id="create-user-username"
+                      name="username"
+                      type="text"
+                      autocomplete="off"
+                      maxlength="50"
+                      placeholder="Enter username"
+                      required
+                    />
+                  </div>
+
+                  <div class="create-user-field">
+                    <label class="create-user-label" for="create-user-display-name">
+                      Display Name
+                    </label>
+                    <input
+                      class="create-user-input"
+                      id="create-user-display-name"
+                      name="displayName"
+                      type="text"
+                      autocomplete="name"
+                      maxlength="100"
+                      placeholder="Enter display name"
+                      required
+                    />
+                  </div>
+
+                  <div class="create-user-field">
+                    <label class="create-user-label" for="create-user-role">
+                      Role
+                    </label>
+                    <select
+                      class="create-user-input create-user-select"
+                      id="create-user-role"
+                      name="role"
+                      required
+                    >
+                      <option value="" selected disabled>Select role</option>
+                      <option value="ADMIN">ADMIN</option>
+                      <option value="OPERATOR">OPERATOR</option>
+                      <option value="VIEWER">VIEWER</option>
+                    </select>
+                  </div>
+                </fieldset>
+
+                <footer class="create-user-dialog-actions">
+                  <button
+                    class="create-user-secondary-button"
+                    type="button"
+                    data-create-user-cancel
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    class="action-button create-user-submit-button"
+                    id="create-user-submit-button"
+                    type="submit"
+                  >
+                    Create User
+                  </button>
+                </footer>
+              </form>
+            </div>
+
+            <section
+              class="create-user-success-view"
+              id="create-user-success-view"
+              aria-live="polite"
+              hidden
+            >
+              <div class="create-user-success-heading">
+                <span class="create-user-success-icon" aria-hidden="true">✓</span>
+                <div>
+                  <p class="create-user-success-label">Success</p>
+                  <h3>User Created Successfully</h3>
+                </div>
+              </div>
+
+              <dl class="create-user-result-list">
+                <div>
+                  <dt>Username</dt>
+                  <dd id="created-user-username">—</dd>
+                </div>
+                <div>
+                  <dt>Role</dt>
+                  <dd id="created-user-role">—</dd>
+                </div>
+              </dl>
+
+              <div class="temporary-password-card">
+                <p class="temporary-password-label">Temporary Password</p>
+                <code id="created-user-temporary-password"></code>
+              </div>
+
+              <p class="create-user-warning">
+                <strong>Warning:</strong>
+                This password must be changed on first login.
+              </p>
+
+              <footer class="create-user-dialog-actions create-user-success-actions">
+                <button
+                  class="create-user-secondary-button"
+                  type="button"
+                  data-create-user-success-close
+                >
+                  Close
+                </button>
+              </footer>
+            </section>
+          </div>
+        </section>
+
+        <section
+          class="create-user-modal reset-password-modal"
+          id="reset-password-modal"
+          aria-hidden="true"
+          hidden
+        >
+          <div
+            class="create-user-modal-backdrop"
+            data-reset-password-dismiss
+          ></div>
+
+          <div
+            class="create-user-dialog reset-password-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="reset-password-dialog-title"
+            tabindex="-1"
+          >
+            <header class="create-user-dialog-header">
+              <div>
+                <p class="create-user-success-label">Success</p>
+                <h2
+                  class="create-user-dialog-title"
+                  id="reset-password-dialog-title"
+                >
+                  Password Reset Successfully
+                </h2>
+                <p class="create-user-dialog-subtitle">
+                  A new temporary password is ready for this user.
+                </p>
+              </div>
+              <button
+                class="create-user-close-button"
+                type="button"
+                aria-label="Close Password Reset"
+                data-reset-password-close
+              >
+                <span aria-hidden="true">×</span>
+              </button>
+            </header>
+
+            <section
+              class="create-user-success-view reset-password-success-view"
+              id="reset-password-success-view"
+              aria-live="polite"
+            >
+              <dl class="create-user-result-list reset-password-result-list">
+                <div>
+                  <dt>Username</dt>
+                  <dd id="reset-user-username">—</dd>
+                </div>
+              </dl>
+
+              <div class="temporary-password-card">
+                <div class="temporary-password-heading">
+                  <p class="temporary-password-label">Temporary Password</p>
+                  <button
+                    class="create-user-secondary-button reset-password-copy-button"
+                    id="reset-password-copy-button"
+                    type="button"
+                  >
+                    Copy
+                  </button>
+                </div>
+                <code id="reset-user-temporary-password"></code>
+                <p
+                  class="reset-password-copy-feedback"
+                  id="reset-password-copy-feedback"
+                  aria-live="polite"
+                ></p>
+              </div>
+
+              <p class="create-user-warning">
+                <strong>Warning:</strong>
+                This password must be changed on first login.
+              </p>
+
+              <footer class="create-user-dialog-actions create-user-success-actions">
+                <button
+                  class="create-user-secondary-button"
+                  type="button"
+                  data-reset-password-close
+                >
+                  Close
+                </button>
+              </footer>
+            </section>
+          </div>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

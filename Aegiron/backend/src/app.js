@@ -12,11 +12,18 @@ if (!frontendOrigin) {
 }
 
 
+const allowedOrigins = [frontendOrigin, "http://localhost:5500", "http://127.0.0.1:5500"];
+
 export const app = express();
 app.use(helmet());
 app.use(
   cors({
-    origin: frontendOrigin,
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(null, false);
+    },
     credentials: true,
   }),
 );
