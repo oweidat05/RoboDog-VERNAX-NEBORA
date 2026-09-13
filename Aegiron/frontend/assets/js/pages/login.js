@@ -1,4 +1,4 @@
-const identityInput = document.getElementById("operator-identity");
+const identityInput = document.getElementById("operator-username");
 const passwordInput = document.getElementById("operator-password");
 const passwordToggle = document.querySelector(".password-toggle");
 const passwordToggleIcon = document.querySelector(".password-toggle-icon");
