@@ -405,6 +405,20 @@
   list-style: none;
 }
 
+.recent-events-empty {
+  min-height: 120px;
+
+  display: grid;
+  place-items: center;
+
+  padding: 20px;
+
+  color: var(--color-text-secondary);
+
+  font-size: 10px;
+  text-align: center;
+}
+
 .recent-event-item {
   min-height: 60px;
 
@@ -1367,4 +1381,38 @@
 .system-summary-stat[data-summary-stat="no-data"] {
   --stat-icon:
     url("../../icons/dashboard/system-summary.svg");
+}
+.system-status-feedback {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+
+  background-color: var(--color-surface);
+  color: var(--color-text-secondary);
+
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.system-status-feedback[hidden] {
+  display: none;
+}
+
+.system-status-feedback[data-state="loading"] {
+  border-color: var(--color-border-strong);
+  color: var(--color-accent);
+}
+
+.system-status-feedback[data-state="error"] {
+  border-color: rgba(239, 51, 64, 0.45);
+  background-color: rgba(239, 51, 64, 0.08);
+  color: #ef3340;
+}
+
+.system-status-feedback[data-state="empty"] {
+  border-color: rgba(240, 138, 43, 0.45);
+  background-color: rgba(240, 138, 43, 0.08);
+  color: #f08a2b;
 }

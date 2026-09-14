@@ -1,214 +1,251 @@
-// Display fixtures only. API integration will replace this data explicitly.
+const subsystemIconByCode = Object.freeze({
+  "robot-controller": "assets/icons/dashboard/controller.svg",
+  "controller-link": "assets/icons/dashboard/wifi.svg",
+  "esp32-cam": "assets/icons/dashboard/camera.svg",
+  "ultrasonic-sensors": "assets/icons/dashboard/obstacle.svg",
+  "ai-worker": "assets/icons/dashboard/ai-worker.svg",
+  "backend-server": "assets/icons/dashboard/system-summary.svg",
+  database: "assets/icons/dashboard/storage.svg",
+  storage: "assets/icons/dashboard/storage.svg",
+  "gps-sensor": "assets/icons/dashboard/location.svg",
+  "network-health": "assets/icons/dashboard/signal.svg",
+});
+const defaultSubsystemIcon = "assets/icons/dashboard/system-summary.svg";
+const eventSymbolByType = Object.freeze({
+  recovery: "✓",
+  degraded: "!",
+  offline: "×",
+  "no-data": "?",
+});
 const systemStatusData = {
-  subsystems: [
-    {
-      id: "robot-controller",
-      name: "Robot Controller",
-      description: "Main control unit",
-      status: "online",
-      icon:
-        "assets/icons/dashboard/controller.svg",
-      heartbeat: "2s ago",
-      detailLabel: "Uptime",
-      detailValue: "2h 35m",
-      lastFault: "—"
-    },
-    {
-      id: "controller-link",
-      name: "Controller Link",
-      description: "Wireless comms link",
-      status: "online",
-      icon:
-        "assets/icons/dashboard/wifi.svg",
-      heartbeat: "1s ago",
-      detailLabel: "Latency",
-      detailValue: "32 ms",
-      lastFault: "—"
-    },
-    {
-      id: "esp32-cam",
-      name: "ESP32-CAM",
-      description: "Vision subsystem",
-      status: "online",
-      icon:
-        "assets/icons/dashboard/camera.svg",
-      heartbeat: "1s ago",
-      detailLabel: "Uptime",
-      detailValue: "2h 32m",
-      lastFault: "—"
-    },
-    {
-      id: "ultrasonic-sensors",
-      name: "Ultrasonic Sensors",
-      description: "Four-direction obstacle sensing",
-      status: "online",
-      icon:
-        "assets/icons/dashboard/obstacle.svg",
-      heartbeat: "1s ago",
-      detailLabel: "Uptime",
-      detailValue: "2h 30m",
-      lastFault: "—"
-    },
-    {
-      id: "ai-worker",
-      name: "AI Worker",
-      description: "Model inference engine",
-      status: "degraded",
-      icon:
-        "assets/icons/dashboard/ai-worker.svg",
-      heartbeat: "5s ago",
-      detailLabel: "Uptime",
-      detailValue: "2h 10m",
-      lastFault: "High CPU Load"
-    },
-    {
-      id: "backend-server",
-      name: "Backend Server",
-      description: "API & core services",
-      status: "online",
-      icon:
-        "assets/icons/dashboard/system-summary.svg",
-      heartbeat: "2s ago",
-      detailLabel: "Uptime",
-      detailValue: "2h 35m",
-      lastFault: "—"
-    },
-    {
-      id: "database",
-      name: "Database",
-      description: "Data storage service",
-      status: "online",
-      icon:
-        "assets/icons/dashboard/storage.svg",
-      heartbeat: "2s ago",
-      detailLabel: "Uptime",
-      detailValue: "2h 35m",
-      lastFault: "—"
-    },
-    {
-      id: "storage",
-      name: "Storage",
-      description: "File & log storage",
-      status: "online",
-      icon:
-        "assets/icons/dashboard/storage.svg",
-      heartbeat: "3s ago",
-      detailLabel: "Uptime",
-      detailValue: "2h 35m",
-      lastFault: "—"
-    },
-    {
-      id: "gps-sensor",
-      name: "GPS Sensor",
-      description: "Location tracking",
-      status: "online",
-      icon:
-        "assets/icons/dashboard/location.svg",
-      heartbeat: "1s ago",
-      detailLabel: "Uptime",
-      detailValue: "2h 30m",
-      lastFault: "—"
-    },
-   
-    {
-      id: "network-health",
-      name: "Network Health",
-      description: "Connectivity monitor",
-      status: "online",
-      icon:
-        "assets/icons/dashboard/signal.svg",
-      heartbeat: "1s ago",
-      detailLabel: "Latency",
-      detailValue: "18 ms",
-      lastFault: "—"
-    }
-   ],
-
-  events: [
-  
-    {
-      id: "event-002",
-      state: "degraded",
-      label: "DEGRADED",
-      symbol: "!",
-      time: "14:25:42",
-      date: "May 20",
-      timestamp:
-        "2025-05-20T14:25:42",
-      title:
-        "AI Worker high CPU load",
-      description:
-        "CPU usage above 85%"
-    },
-    {
-      id: "event-003",
-      state: "recovery",
-      label: "RECOVERY",
-      symbol: "✓",
-      time: "14:20:33",
-      date: "May 20",
-      timestamp:
-        "2025-05-20T14:20:33",
-      title:
-        "Controller Link restored",
-      description:
-        "Latency normal"
-    },
-    {
-      id: "event-004",
-      state: "recovery",
-      label: "RECOVERY",
-      symbol: "✓",
-      time: "14:18:07",
-      date: "May 20",
-      timestamp:
-        "2025-05-20T14:18:07",
-      title:
-        "ESP32-CAM stream stable",
-      description:
-        "Frame rate normalized"
-    },
-    {
-      id: "event-005",
-      state: "degraded",
-      label: "DEGRADED",
-      symbol: "!",
-      time: "14:12:50",
-      date: "May 20",
-      timestamp:
-        "2025-05-20T14:12:50",
-      title:
-        "Network latency high",
-      description:
-        "Latency above 100ms"
-    },
-    {
-      id: "event-006",
-      state: "recovery",
-      label: "RECOVERY",
-      symbol: "✓",
-      time: "14:05:21",
-      date: "May 20",
-      timestamp:
-        "2025-05-20T14:05:21",
-      title:
-        "Backend Server healthy",
-      description:
-        "All services operational"
-    }
-   ],
-
+  robot: null,
+  subsystems: [],
+  events: [],
+  heartbeatUpdatedAt: null,
   metrics: {
-    averageLatency: "22 ms",
-    uptime: "2h 35m 18s"
-  }
+    averageLatency: "—",
+    uptime: "—",
+  },
 };
+const SYSTEM_STATUS_REFRESH_INTERVAL_MS =
+  10 * 1000;
 
+let isSystemStatusRefreshRunning = false;
+const systemStatusFeedback = document.querySelector(
+  "[data-system-status-feedback]",
+);
 
-const healthSummaryContainer =
-  document.querySelector(
-    "[data-health-summary]"
+function setSystemStatusFeedback(state, message = "") {
+  if (!systemStatusFeedback) {
+    return;
+  }
+
+  if (state === null) {
+    systemStatusFeedback.hidden = true;
+    systemStatusFeedback.textContent = "";
+    systemStatusFeedback.removeAttribute("data-state");
+    return;
+  }
+
+  systemStatusFeedback.hidden = false;
+  systemStatusFeedback.dataset.state = state;
+  systemStatusFeedback.textContent = message;
+}
+const htmlCharacterEscapes = Object.freeze({
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  '"': "&quot;",
+  "'": "&#039;",
+});
+
+function escapeHtml(value) {
+  return String(value ?? "").replace(
+    /[&<>"']/g,
+    (character) => htmlCharacterEscapes[character],
   );
+}
+function formatDuration(totalSeconds) {
+  if (!Number.isFinite(totalSeconds) || totalSeconds < 0) {
+    return "—";
+  }
+
+  const wholeSeconds = Math.floor(totalSeconds);
+  const hours = Math.floor(wholeSeconds / 3600);
+  const minutes = Math.floor((wholeSeconds % 3600) / 60);
+  const seconds = wholeSeconds % 60;
+
+  const parts = [];
+
+  if (hours > 0) {
+    parts.push(`${hours}h`);
+  }
+
+  if (minutes > 0 || hours > 0) {
+    parts.push(`${minutes}m`);
+  }
+
+  parts.push(`${seconds}s`);
+
+  return parts.join(" ");
+}
+function formatRelativeTime(timestamp, referenceTimestamp) {
+  if (!timestamp) {
+    return "—";
+  }
+
+  const timestampMs = new Date(timestamp).getTime();
+
+  const referenceMs = referenceTimestamp
+    ? new Date(referenceTimestamp).getTime()
+    : Date.now();
+
+  if (!Number.isFinite(timestampMs) || !Number.isFinite(referenceMs)) {
+    return "—";
+  }
+
+  const elapsedSeconds = Math.max(
+    0,
+    Math.floor((referenceMs - timestampMs) / 1000),
+  );
+
+  if (elapsedSeconds < 60) {
+    return `${elapsedSeconds}s ago`;
+  }
+
+  const elapsedMinutes = Math.floor(elapsedSeconds / 60);
+
+  if (elapsedMinutes < 60) {
+    return `${elapsedMinutes}m ago`;
+  }
+
+  const elapsedHours = Math.floor(elapsedMinutes / 60);
+
+  if (elapsedHours < 24) {
+    return `${elapsedHours}h ago`;
+  }
+
+  const elapsedDays = Math.floor(elapsedHours / 24);
+
+  return `${elapsedDays}d ago`;
+}
+const ultrasonicDirectionByField = Object.freeze({
+  frontCm: "Front",
+  leftCm: "Left",
+  rightCm: "Right",
+  rearCm: "Rear",
+});
+
+function findNearestFreshUltrasonicReading(telemetry) {
+  let nearestReading = null;
+
+  for (const [field, direction] of Object.entries(ultrasonicDirectionByField)) {
+    const value = telemetry?.ultrasonic?.[field];
+
+    const metadata = telemetry?.fieldMetadata?.ultrasonic?.[field];
+
+    if (!Number.isFinite(value) || metadata?.isStale !== false) {
+      continue;
+    }
+
+    if (nearestReading === null || value < nearestReading.valueCm) {
+      nearestReading = {
+        direction,
+        valueCm: value,
+      };
+    }
+  }
+
+  return nearestReading;
+}
+function getSubsystemDetail(subsystem, telemetry) {
+  if (subsystem.code === "ultrasonic-sensors") {
+    const nearestReading = findNearestFreshUltrasonicReading(telemetry);
+
+    return {
+      label: "Nearest",
+      value:
+        nearestReading === null
+          ? "—"
+          : `${nearestReading.valueCm} cm (${nearestReading.direction})`,
+    };
+  }
+  if (Number.isFinite(subsystem.latencyMs)) {
+    return {
+      label: "Latency",
+      value: `${subsystem.latencyMs} ms`,
+    };
+  }
+
+  if (Number.isFinite(subsystem.uptimeSeconds)) {
+    return {
+      label: "Uptime",
+      value: formatDuration(subsystem.uptimeSeconds),
+    };
+  }
+
+  return {
+    label: "Uptime",
+    value: "—",
+  };
+}
+function buildLastFaultBySubsystemCode(events) {
+  const lastFaultByCode = new Map();
+
+  if (!Array.isArray(events)) {
+    return lastFaultByCode;
+  }
+
+  for (const event of events) {
+    const subsystemCode = event?.subsystem?.code;
+
+    if (
+      !subsystemCode ||
+      event.type === "recovery" ||
+      lastFaultByCode.has(subsystemCode)
+    ) {
+      continue;
+    }
+
+    lastFaultByCode.set(subsystemCode, event.title);
+  }
+
+  return lastFaultByCode;
+}
+function mapEventForDisplay(event) {
+  const occurredAt = new Date(event.occurredAt);
+
+  const hasValidTimestamp = Number.isFinite(occurredAt.getTime());
+
+  const state = Object.hasOwn(eventSymbolByType, event.type)
+    ? event.type
+    : "no-data";
+
+  return {
+    id: escapeHtml(event.id),
+    state,
+    label: state.replace("-", " ").toUpperCase(),
+    symbol: eventSymbolByType[state],
+    timestamp: hasValidTimestamp ? occurredAt.toISOString() : "",
+    time: hasValidTimestamp
+      ? occurredAt.toLocaleTimeString("en-GB", {
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+          hour12: false,
+        })
+      : "—",
+    date: hasValidTimestamp
+      ? occurredAt.toLocaleDateString("en-US", {
+          month: "short",
+          day: "numeric",
+        })
+      : "—",
+    title: escapeHtml(event.title),
+    description: escapeHtml(event.description),
+  };
+}
+const healthSummaryContainer = document.querySelector("[data-health-summary]");
 
 function normalizeHealthState(state) {
   return ["online", "degraded", "offline", "no-data"].includes(state)
@@ -222,7 +259,7 @@ function getHealthCounts(subsystems) {
     online: 0,
     degraded: 0,
     offline: 0,
-    "no-data": 0
+    "no-data": 0,
   };
 
   for (const subsystem of subsystems) {
@@ -231,30 +268,162 @@ function getHealthCounts(subsystems) {
 
   return counts;
 }
+function mapSubsystemForDisplay(
+  subsystem,
+  evaluatedAt,
+  lastFaultByCode,
+  telemetry,
+) {
+  const detail = getSubsystemDetail(subsystem, telemetry);
+  const status = normalizeHealthState(subsystem.status);
+  const lastFault = lastFaultByCode.get(subsystem.code);
 
+  return {
+    id: escapeHtml(subsystem.id),
+    code: subsystem.code,
+    name: escapeHtml(subsystem.name),
+    description: escapeHtml(subsystem.description),
+    status,
+    icon: subsystemIconByCode[subsystem.code] ?? defaultSubsystemIcon,
+    heartbeat: formatRelativeTime(subsystem.lastHeartbeatAt, evaluatedAt),
+    detailLabel: detail.label,
+    detailValue: detail.value,
+    lastFault: escapeHtml(
+      lastFault ??
+        (["degraded", "offline"].includes(status)
+          ? "Details unavailable"
+          : "—"),
+    ),
+    heartbeatStates: [],
+  };
+}
+function buildSystemMetrics(subsystems) {
+  const safeSubsystems = Array.isArray(subsystems) ? subsystems : [];
+
+  const currentSubsystems = safeSubsystems.filter(
+    (subsystem) => normalizeHealthState(subsystem.status) !== "no-data",
+  );
+
+  const latencyValues = currentSubsystems
+    .map((subsystem) => subsystem.latencyMs)
+    .filter(Number.isFinite);
+
+  const averageLatency =
+    latencyValues.length > 0
+      ? Math.round(
+          latencyValues.reduce((total, latency) => total + latency, 0) /
+            latencyValues.length,
+        )
+      : null;
+
+  const backendSubsystem = currentSubsystems.find(
+    (subsystem) => subsystem.code === "backend-server",
+  );
+
+  return {
+    averageLatency: averageLatency === null ? "—" : `${averageLatency} ms`,
+    uptime: formatDuration(backendSubsystem?.uptimeSeconds),
+  };
+}
+function applySystemStatusResponse(response, telemetryResponse = null) {
+  const subsystems = Array.isArray(response?.subsystems)
+    ? response.subsystems
+    : [];
+
+  const events = Array.isArray(response?.events) ? response.events : [];
+
+  const evaluatedAt = response?.freshness?.evaluatedAt ?? null;
+  const telemetry = telemetryResponse?.telemetry ?? null;
+
+  const lastFaultByCode = buildLastFaultBySubsystemCode(events);
+
+  systemStatusData.robot = response?.robot ?? null;
+
+  systemStatusData.subsystems = subsystems.map((subsystem) =>
+    mapSubsystemForDisplay(subsystem, evaluatedAt, lastFaultByCode, telemetry),
+  );
+
+  systemStatusData.events = events.map((event) => mapEventForDisplay(event));
+
+  systemStatusData.metrics = buildSystemMetrics(subsystems);
+
+  return systemStatusData;
+}
+function applyHeartbeatHistory(response) {
+  const heartbeatRows = Array.isArray(response?.subsystems)
+    ? response.subsystems
+    : [];
+
+  const heartbeatByCode = new Map();
+
+  for (const row of heartbeatRows) {
+    if (typeof row?.code !== "string") {
+      continue;
+    }
+
+    heartbeatByCode.set(row.code, row.states);
+  }
+
+  systemStatusData.subsystems = systemStatusData.subsystems.map((subsystem) => {
+    const states = heartbeatByCode.get(subsystem.code);
+
+    return {
+      ...subsystem,
+      heartbeatStates: Array.isArray(states) ? states : [],
+    };
+  });
+  const timeLabels = buildHeartbeatTimeLabels(response);
+
+  heartbeatTimeLabels.splice(0, heartbeatTimeLabels.length, ...timeLabels);
+  systemStatusData.heartbeatUpdatedAt = response?.windowEnd ?? null;
+  return systemStatusData;
+}
+function buildHeartbeatTimeLabels(response) {
+  const windowStartMs = new Date(response?.windowStart).getTime();
+
+  const windowEndMs = new Date(response?.windowEnd).getTime();
+
+  const labelCount = 7;
+
+  if (
+    !Number.isFinite(windowStartMs) ||
+    !Number.isFinite(windowEndMs) ||
+    windowEndMs <= windowStartMs
+  ) {
+    return Array(labelCount).fill("—");
+  }
+
+  const intervalMs = (windowEndMs - windowStartMs) / (labelCount - 1);
+
+  return Array.from({ length: labelCount }, (_, index) => {
+    const labelTime = new Date(windowStartMs + intervalMs * index);
+
+    return labelTime.toLocaleTimeString("en-GB", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    });
+  });
+}
 function getPercentage(count, total) {
   if (total === 0) {
     return 0;
   }
 
-  return Math.round(
-    (count / total) * 100
-  );
+  return Math.round((count / total) * 100);
 }
 
 // The card, ring, and note must use the same policy. Missing data is
 // uncertainty, while an explicitly reported fault still takes priority.
 function getOverallHealth(counts) {
-  const missingDataNote = counts["no-data"] > 0
-    ? ` ${counts["no-data"]} with no current data.`
-    : "";
+  const missingDataNote =
+    counts["no-data"] > 0 ? ` ${counts["no-data"]} with no current data.` : "";
 
   if (counts.offline > 0) {
     return {
       value: "Critical",
       state: "offline",
-      description:
-        `${counts.offline} offline. Attention required.${missingDataNote}`
+      description: `${counts.offline} offline. Attention required.${missingDataNote}`,
     };
   }
 
@@ -262,8 +431,7 @@ function getOverallHealth(counts) {
     return {
       value: "Degraded",
       state: "degraded",
-      description:
-        `${counts.degraded} reporting degraded health.${missingDataNote}`
+      description: `${counts.degraded} reporting degraded health.${missingDataNote}`,
     };
   }
 
@@ -271,17 +439,17 @@ function getOverallHealth(counts) {
     return {
       value: "Unknown",
       state: "no-data",
-      description: counts.total === 0 || counts["no-data"] === counts.total
-        ? "No current subsystem data"
-        : `${counts["no-data"]} of ${counts.total} with no current data`
+      description:
+        counts.total === 0 || counts["no-data"] === counts.total
+          ? "No current subsystem data"
+          : `${counts["no-data"]} of ${counts.total} with no current data`,
     };
   }
 
   return {
     value: "Excellent",
     state: "online",
-    description:
-      "All subsystems reporting online"
+    description: "All subsystems reporting online",
   };
 }
 
@@ -302,57 +470,42 @@ function renderHealthSummary() {
       key: "total",
       title: "Total Subsystems",
       value: totalCount,
-      description:
-        `${counts["no-data"]} with no current data`,
-      state: "info"
+      description: `${counts["no-data"]} with no current data`,
+      state: "info",
     },
     {
       key: "online",
       title: "Online",
       value: onlineCount,
-      description:
-        `${getPercentage(
-          onlineCount,
-          totalCount
-        )}% of subsystems`,
-      state: "online"
+      description: `${getPercentage(onlineCount, totalCount)}% of subsystems`,
+      state: "online",
     },
     {
       key: "degraded",
       title: "Degraded",
       value: degradedCount,
-      description:
-        `${getPercentage(
-          degradedCount,
-          totalCount
-        )}% of subsystems`,
-      state: "degraded"
+      description: `${getPercentage(degradedCount, totalCount)}% of subsystems`,
+      state: "degraded",
     },
     {
       key: "offline",
       title: "Offline",
       value: offlineCount,
-      description:
-        `${getPercentage(
-          offlineCount,
-          totalCount
-        )}% of subsystems`,
-      state: "offline"
+      description: `${getPercentage(offlineCount, totalCount)}% of subsystems`,
+      state: "offline",
     },
     {
       key: "healthy",
       title: "Overall Health",
       value: overallHealth.value,
-      description:
-        overallHealth.description,
-      state: overallHealth.state
-    }
+      description: overallHealth.description,
+      state: overallHealth.state,
+    },
   ];
 
-  healthSummaryContainer.innerHTML =
-    summaryCards
-      .map(
-        (card) => `
+  healthSummaryContainer.innerHTML = summaryCards
+    .map(
+      (card) => `
           <article
             class="
               status-card
@@ -389,22 +542,18 @@ function renderHealthSummary() {
               </p>
             </div>
           </article>
-        `
-      )
-      .join("");
+        `,
+    )
+    .join("");
 }
 
-renderHealthSummary();
-const subsystemList =
-  document.querySelector(
-    "[data-subsystem-list]"
-  );
+const subsystemList = document.querySelector("[data-subsystem-list]");
 
 const healthStateLabels = {
   online: "Online",
   degraded: "Degraded",
   offline: "Offline",
-  "no-data": "No Data"
+  "no-data": "No Data",
 };
 
 function renderSubsystemHealth() {
@@ -412,10 +561,9 @@ function renderSubsystemHealth() {
     return;
   }
 
-  subsystemList.innerHTML =
-    systemStatusData.subsystems
-      .map(
-        (subsystem) => `
+  subsystemList.innerHTML = systemStatusData.subsystems
+    .map(
+      (subsystem) => `
           <article
   class="subsystem-health-card"
   data-health-state="${normalizeHealthState(subsystem.status)}"
@@ -471,26 +619,30 @@ function renderSubsystemHealth() {
               </div>
             </dl>
           </article>
-        `
-      )
-      .join("");
+        `,
+    )
+    .join("");
 }
 
-renderSubsystemHealth();
-const recentEventsList =
-  document.querySelector(
-    "[data-events-list]"
-  );
+const recentEventsList = document.querySelector("[data-events-list]");
 
 function renderRecentEvents() {
   if (!recentEventsList) {
     return;
   }
 
-  recentEventsList.innerHTML =
-    systemStatusData.events
-      .map(
-        (event) => `
+  if (systemStatusData.events.length === 0) {
+    recentEventsList.innerHTML = `
+      <li class="recent-events-empty">
+        No recent faults or events.
+      </li>
+    `;
+    return;
+  }
+
+  recentEventsList.innerHTML = systemStatusData.events
+    .map(
+      (event) => `
           <li
             class="recent-event-item"
             data-event-id="${event.id}"
@@ -539,17 +691,13 @@ function renderRecentEvents() {
               ›
             </span>
           </li>
-        `
-      )
-      .join("");
+        `,
+    )
+    .join("");
 }
 
-renderRecentEvents();
-const heartbeatGrid =
-  document.querySelector(
-    "[data-heartbeat-grid]"
-  );
-
+const heartbeatGrid = document.querySelector("[data-heartbeat-grid]");
+const heartbeatUpdated = document.querySelector("[data-heartbeat-updated]");
 // Time labels stay unknown until a history response supplies its window.
 const heartbeatTimeLabels = Array(7).fill("—");
 
@@ -570,11 +718,7 @@ function createHeartbeatStates(subsystem) {
 function formatHeartbeatState(state) {
   return state
     .split("-")
-    .map(
-      (word) =>
-        word.charAt(0).toUpperCase() +
-        word.slice(1)
-    )
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join(" ");
 }
 
@@ -587,22 +731,17 @@ function renderHeartbeatGrid() {
     .map(
       (time) => `
         <span>${time}</span>
-      `
+      `,
     )
     .join("");
 
-  const heartbeatRows =
-    systemStatusData.subsystems
-      .map(
-        (subsystem) => {
-          const states =
-            createHeartbeatStates(
-              subsystem
-            );
+  const heartbeatRows = systemStatusData.subsystems
+    .map((subsystem) => {
+      const states = createHeartbeatStates(subsystem);
 
-          const cells = states
-            .map(
-              (state, index) => `
+      const cells = states
+        .map(
+          (state, index) => `
                 <span
                   class="heartbeat-cell"
                   data-health-state="${state}"
@@ -616,11 +755,11 @@ function renderHeartbeatGrid() {
                     ${formatHeartbeatState(state)}
                   "
                 ></span>
-              `
-            )
-            .join("");
+              `,
+        )
+        .join("");
 
-          return `
+      return `
             <div class="heartbeat-row">
               <span
                 class="heartbeat-subsystem-name"
@@ -639,9 +778,8 @@ function renderHeartbeatGrid() {
               </div>
             </div>
           `;
-        }
-      )
-      .join("");
+    })
+    .join("");
 
   heartbeatGrid.innerHTML = `
     <div class="heartbeat-table-header">
@@ -657,12 +795,40 @@ function renderHeartbeatGrid() {
     ${heartbeatRows}
   `;
 }
+function renderHeartbeatUpdated() {
+  if (!heartbeatUpdated) {
+    return;
+  }
 
-renderHeartbeatGrid();
-const systemSummaryBody =
-  document.querySelector(
-    "[data-system-summary]"
-  );
+  const timestamp = systemStatusData.heartbeatUpdatedAt;
+
+  const updatedAt = timestamp ? new Date(timestamp) : null;
+
+  const hasValidTimestamp =
+    updatedAt !== null && Number.isFinite(updatedAt.getTime());
+
+  const state = hasValidTimestamp ? "online" : "no-data";
+
+  const message = hasValidTimestamp
+    ? `Updated: ${updatedAt.toLocaleTimeString("en-GB", {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hour12: false,
+      })} (${formatRelativeTime(timestamp)})`
+    : "No history received";
+
+  heartbeatUpdated.innerHTML = `
+    <span
+      class="health-state-dot"
+      data-health-state="${state}"
+      aria-hidden="true"
+    ></span>
+
+    <span>${message}</span>
+  `;
+}
+const systemSummaryBody = document.querySelector("[data-system-summary]");
 
 function renderSystemSummary() {
   if (!systemSummaryBody) {
@@ -677,23 +843,11 @@ function renderSystemSummary() {
   const noDataCount = counts["no-data"];
   const overallHealth = getOverallHealth(counts);
 
-  const onlinePercentage =
-    getPercentage(
-      onlineCount,
-      totalCount
-    );
+  const onlinePercentage = getPercentage(onlineCount, totalCount);
 
-  const degradedPercentage =
-    getPercentage(
-      degradedCount,
-      totalCount
-    );
+  const degradedPercentage = getPercentage(degradedCount, totalCount);
 
-  const offlinePercentage =
-    getPercentage(
-      offlineCount,
-      totalCount
-    );
+  const offlinePercentage = getPercentage(offlineCount, totalCount);
 
   const hasCurrentData = totalCount > noDataCount;
   const ringState = overallHealth.state;
@@ -705,69 +859,56 @@ function renderSystemSummary() {
       label: "Total Subsystems",
       value: totalCount,
       state: "info",
-      icon:
-        "assets/icons/dashboard/system-summary.svg",
-      highlight: false
+      icon: "assets/icons/dashboard/system-summary.svg",
+      highlight: false,
     },
     {
       key: "online",
       label: "Online",
-      value:
-        `${onlineCount} (${onlinePercentage}%)`,
+      value: `${onlineCount} (${onlinePercentage}%)`,
       state: "online",
-      icon:
-        "assets/icons/navigation/telemetry.svg",
-      highlight: true
+      icon: "assets/icons/navigation/telemetry.svg",
+      highlight: true,
     },
     {
       key: "degraded",
       label: "Degraded",
-      value:
-        `${degradedCount} (${degradedPercentage}%)`,
+      value: `${degradedCount} (${degradedPercentage}%)`,
       state: "degraded",
-      icon:
-        "assets/icons/dashboard/warning.svg",
-      highlight: true
+      icon: "assets/icons/dashboard/warning.svg",
+      highlight: true,
     },
     {
       key: "offline",
       label: "Offline",
-      value:
-        `${offlineCount} (${offlinePercentage}%)`,
+      value: `${offlineCount} (${offlinePercentage}%)`,
       state: "offline",
-      icon:
-        "assets/icons/dashboard/warning.svg",
-      highlight: true
+      icon: "assets/icons/dashboard/warning.svg",
+      highlight: true,
     },
     {
       key: "no-data",
       label: "No Data",
-      value:
-        `${noDataCount} (${getPercentage(noDataCount, totalCount)}%)`,
+      value: `${noDataCount} (${getPercentage(noDataCount, totalCount)}%)`,
       state: "no-data",
-      highlight: true
+      highlight: true,
     },
     {
       key: "latency",
       label: "Avg. Latency",
-      value:
-        systemStatusData.metrics
-          .averageLatency,
+      value: systemStatusData.metrics.averageLatency,
       state: "no-data",
-      icon:
-        "assets/icons/dashboard/signal.svg",
-      highlight: false
+      icon: "assets/icons/dashboard/signal.svg",
+      highlight: false,
     },
     {
       key: "uptime",
       label: "System Uptime",
-      value:
-        systemStatusData.metrics.uptime,
+      value: systemStatusData.metrics.uptime,
       state: "no-data",
-      icon:
-        "assets/icons/dashboard/clock.svg",
-      highlight: false
-    }
+      icon: "assets/icons/dashboard/clock.svg",
+      highlight: false,
+    },
   ];
 
   const summaryRows = summaryItems
@@ -790,22 +931,17 @@ function renderSystemSummary() {
           <strong
             class="
               system-summary-stat-value
-              ${
-                item.highlight
-                  ? "health-state-text"
-                  : ""
-              }
+              ${item.highlight ? "health-state-text" : ""}
             "
           >
             ${item.value}
           </strong>
         </li>
-      `
+      `,
     )
     .join("");
 
-  const remainingPercentage =
-    100 - onlinePercentage;
+  const remainingPercentage = 100 - onlinePercentage;
 
   systemSummaryBody.innerHTML = `
     <div class="system-summary-content">
@@ -872,4 +1008,122 @@ function renderSystemSummary() {
   `;
 }
 
-renderSystemSummary();
+function renderAll() {
+  renderHealthSummary();
+  renderSubsystemHealth();
+  renderRecentEvents();
+  renderHeartbeatGrid();
+  renderHeartbeatUpdated();
+  renderSystemSummary();
+}
+
+renderAll();
+
+async function initializeSystemStatus(
+  api,
+  { showLoading = true } = {},
+) {
+  if (showLoading) {
+    setSystemStatusFeedback("loading", "Loading system status...");
+  }
+
+  if (!api || typeof api.getRobots !== "function") {
+    throw new Error("Robot API is unavailable.");
+  }
+
+  const robots = await api.getRobots();
+
+  if (robots.length === 0) {
+    systemStatusData.robot = null;
+    systemStatusData.subsystems = [];
+    systemStatusData.events = [];
+    systemStatusData.metrics = {
+      averageLatency: "—",
+      uptime: "—",
+    };
+
+    applyHeartbeatHistory(null);
+
+    setSystemStatusFeedback("empty", "No robots are configured.");
+
+    renderAll();
+    return null;
+  }
+
+  const robot = robots[0];
+
+  systemStatusData.robot = robot;
+
+  const [statusResult, heartbeatResult, telemetryResult] =
+    await Promise.allSettled([
+      api.getRobotSystemStatus(robot.id),
+      api.getRobotHeartbeatHistory(robot.id),
+      api.getLatestRobotTelemetry(robot.id),
+    ]);
+
+  if (statusResult.status === "rejected") {
+    throw statusResult.reason;
+  }
+
+  if (statusResult.value === null) {
+    return null;
+  }
+  const telemetryResponse =
+    telemetryResult.status === "fulfilled" ? telemetryResult.value : null;
+
+  applySystemStatusResponse(statusResult.value, telemetryResponse);
+
+  if (
+    heartbeatResult.status === "fulfilled" &&
+    heartbeatResult.value !== null
+  ) {
+    applyHeartbeatHistory(heartbeatResult.value);
+  } else {
+    applyHeartbeatHistory(null);
+  }
+
+  setSystemStatusFeedback(null);
+  renderAll();
+
+  return robot;
+}
+async function refreshSystemStatus(api, options = {}) {
+  if (isSystemStatusRefreshRunning) {
+    return null;
+  }
+
+  isSystemStatusRefreshRunning = true;
+
+  try {
+    return await initializeSystemStatus(api, options);
+  } finally {
+    isSystemStatusRefreshRunning = false;
+  }
+}
+
+function handleSystemStatusLoadError(error) {
+  setSystemStatusFeedback(
+    "error",
+    "Could not load system status. Check the backend connection and try again.",
+  );
+
+  renderHeartbeatUpdated();
+  console.error("Could not initialize System Status.", error);
+}
+if (typeof window !== "undefined") {
+  if (!window.aegironRobotApi) {
+    setSystemStatusFeedback("error", "Robot API could not be loaded.");
+  } else {
+    const api = window.aegironRobotApi;
+
+    void refreshSystemStatus(api, { showLoading: true }).catch(
+      handleSystemStatusLoadError,
+    );
+
+    window.setInterval(() => {
+      void refreshSystemStatus(api, { showLoading: false }).catch(
+        handleSystemStatusLoadError,
+      );
+    }, SYSTEM_STATUS_REFRESH_INTERVAL_MS);
+  }
+}

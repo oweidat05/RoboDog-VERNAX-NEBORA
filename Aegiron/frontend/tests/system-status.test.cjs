@@ -151,13 +151,15 @@ test("malformed or unaligned history cannot create false healthy cells", () => {
     .every((state) => state === "no-data"));
 });
 
-test("default demo counts remain ten systems and do not fabricate heartbeat history", () => {
+test("default state contains no demo data or fabricated history", () => {
   const page = loadPage();
   assert.deepEqual(page.evaluate("getHealthCounts(systemStatusData.subsystems)"), {
-    total: 10, online: 9, degraded: 1, offline: 0, "no-data": 0,
+    total: 0, online: 0, degraded: 0, offline: 0, "no-data": 0,
   });
-  assertHealth(page, "Degraded", "degraded");
+  assert.equal(page.evaluate("systemStatusData.events.length"), 0);
+  assertHealth(page, "Unknown", "no-data");
   const grid = page.html("[data-heartbeat-grid]");
-  assert.equal((grid.match(/class="heartbeat-cell"/g) || []).length, 300);
-  assert.equal((grid.match(/data-health-state="no-data"/g) || []).length, 300);
+  assert.equal((grid.match(/class="heartbeat-cell"/g) || []).length, 0);
+  assert.match(page.html("[data-events-list]"), /No recent faults or events/);
+  assert.match(page.html("[data-heartbeat-updated]"), /No history received/);
 });
