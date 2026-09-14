@@ -82,6 +82,11 @@
     ></script>
 
     <script
+      src="assets/js/api/robot-api.js"
+      defer
+    ></script>
+
+    <script
       src="assets/js/pages/system-status.js"
       defer
     ></script>
@@ -104,7 +109,7 @@
             </h1>
 
             <p class="page-subtitle">
-              Demo data — subsystem health, availability,
+              Real-time subsystem health, availability,
               and fault monitoring
             </p>
           </div>
@@ -116,6 +121,15 @@
             data-component-name="system-meta"
           ></div>
         </header>
+        <p
+          class="system-status-feedback"
+          data-system-status-feedback
+          data-state="loading"
+          role="status"
+          aria-live="polite"
+        >
+          Loading system status...
+        </p>
         <section
   class="system-status-overview"
   data-health-summary
