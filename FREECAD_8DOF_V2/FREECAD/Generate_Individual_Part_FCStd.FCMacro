@@ -1,0 +1,12 @@
+\
+import os
+import FreeCAD as App
+import Import
+try: here=os.path.dirname(os.path.abspath(__file__))
+except Exception: here=os.getcwd()
+root=os.path.abspath(os.path.join(here,'..')); src=os.path.join(root,'STEP_PARTS'); outdir=os.path.join(root,'FCSTD_PARTS'); os.makedirs(outdir,exist_ok=True)
+for fn in sorted(os.listdir(src)):
+    if not fn.lower().endswith(('.step','.stp')): continue
+    nm=os.path.splitext(fn)[0].replace(' ','_').replace('-','_')
+    d=App.newDocument(nm); Import.insert(os.path.join(src,fn),d.Name); d.recompute(); d.saveAs(os.path.join(outdir,nm+'.FCStd')); App.closeDocument(d.Name)
+    print('Saved',nm)

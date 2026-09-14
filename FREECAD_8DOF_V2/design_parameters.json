@@ -1,0 +1,37 @@
+{
+  "coordinate_system": {
+    "front": "-X",
+    "rear": "+X",
+    "left": "-Y",
+    "right": "+Y",
+    "up": "+Z"
+  },
+  "body": {
+    "length_mm": 620,
+    "max_lower_width_mm": 340,
+    "normal_body_bottom_z_mm": 575,
+    "normal_body_top_z_mm": 735
+  },
+  "legs": {
+    "dof_total": 8,
+    "servos_per_leg": 2,
+    "upper_link_ctc_mm": 350,
+    "lower_link_ctc_mm": 380,
+    "hip_x_mm": 220,
+    "hip_y_mm": 198,
+    "hip_z_mm": 635,
+    "knee_z_mm": 360,
+    "foot_pivot_z_mm": 15
+  },
+  "top_cover": {
+    "length_mm": 390,
+    "width_mm": 228,
+    "open_direction": "+X rearward",
+    "travel_mm": 300
+  },
+  "height": {
+    "normal_top_without_antenna_mm": 735,
+    "normal_top_with_antenna_mm": 849,
+    "theoretical_straight_leg_body_top_mm": 830
+  }
+}

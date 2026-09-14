@@ -1,0 +1,16 @@
+{
+  "front_direction": "-X",
+  "rear_direction": "+X",
+  "cover_slides_toward": "+X rear",
+  "body_length_mm": 620,
+  "body_width_mm": 340,
+  "body_top_normal_mm": 735,
+  "antenna_top_normal_mm": 849,
+  "upper_leg_ctc_mm": 350,
+  "lower_leg_ctc_mm": 380,
+  "hip_z_mm": 635,
+  "knee_z_mm": 360,
+  "upper_dx_mm": 216.50635094610965,
+  "lower_dx_mm": 159.2953232207399,
+  "theoretical_max_body_top_mm": 830
+}

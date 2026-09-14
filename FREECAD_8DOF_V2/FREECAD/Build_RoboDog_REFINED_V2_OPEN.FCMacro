@@ -1,0 +1,14 @@
+\
+import os
+import FreeCAD as App
+import Import
+try: here=os.path.dirname(os.path.abspath(__file__))
+except Exception: here=os.getcwd()
+root=os.path.abspath(os.path.join(here,'..'))
+step=os.path.join(root,'RoboDog_8DOF_RCXAZ_REFINED_V2_OPEN.step')
+out=os.path.join(root,'RoboDog_8DOF_RCXAZ_REFINED_V2_OPEN.FCStd')
+if App.ActiveDocument: App.closeDocument(App.ActiveDocument.Name)
+doc=App.newDocument('RoboDog_8DOF_RCXAZ_REFINED_V2_OPEN')
+Import.insert(step,doc.Name); doc.recompute(); doc.saveAs(out)
+Gui.activeDocument().activeView().viewAxonometric(); Gui.activeDocument().activeView().fitAll()
+print('Saved',out)
