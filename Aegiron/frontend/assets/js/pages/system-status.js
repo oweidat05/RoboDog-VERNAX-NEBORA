@@ -22,6 +22,7 @@ const systemStatusData = {
   subsystems: [],
   events: [],
   heartbeatUpdatedAt: null,
+  liveStatusUnavailable: false,
   metrics: {
     averageLatency: "—",
     uptime: "—",
@@ -170,6 +171,17 @@ function getSubsystemDetail(subsystem, telemetry) {
           : `${nearestReading.valueCm} cm (${nearestReading.direction})`,
     };
   }
+
+  if (
+    subsystem.isStale === true ||
+    normalizeHealthState(subsystem.status) === "no-data"
+  ) {
+    return {
+      label: Number.isFinite(subsystem.latencyMs) ? "Latency" : "Uptime",
+      value: "—",
+    };
+  }
+
   if (Number.isFinite(subsystem.latencyMs)) {
     return {
       label: "Latency",
@@ -337,6 +349,7 @@ function applySystemStatusResponse(response, telemetryResponse = null) {
 
   const lastFaultByCode = buildLastFaultBySubsystemCode(events);
 
+  systemStatusData.liveStatusUnavailable = false;
   systemStatusData.robot = response?.robot ?? null;
 
   systemStatusData.subsystems = subsystems.map((subsystem) =>
@@ -568,6 +581,7 @@ function renderSubsystemHealth() {
   class="subsystem-health-card"
   data-health-state="${normalizeHealthState(subsystem.status)}"
   data-subsystem-id="${subsystem.id}"
+  data-subsystem-code="${escapeHtml(subsystem.code)}"
 >
             <div
               class="subsystem-health-icon-wrapper"
@@ -807,16 +821,27 @@ function renderHeartbeatUpdated() {
   const hasValidTimestamp =
     updatedAt !== null && Number.isFinite(updatedAt.getTime());
 
-  const state = hasValidTimestamp ? "online" : "no-data";
+  const state =
+    hasValidTimestamp && !systemStatusData.liveStatusUnavailable
+      ? "online"
+      : "no-data";
 
-  const message = hasValidTimestamp
-    ? `Updated: ${updatedAt.toLocaleTimeString("en-GB", {
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-        hour12: false,
-      })} (${formatRelativeTime(timestamp)})`
-    : "No history received";
+  let message = "No history received";
+
+  if (hasValidTimestamp) {
+    const updateLabel = systemStatusData.liveStatusUnavailable
+      ? "Last received"
+      : "Updated";
+
+    const updateTime = updatedAt.toLocaleTimeString("en-GB", {
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: false,
+    });
+
+    message = `${updateLabel}: ${updateTime} (${formatRelativeTime(timestamp)})`;
+  }
 
   heartbeatUpdated.innerHTML = `
     <span
@@ -1037,6 +1062,7 @@ async function initializeSystemStatus(
     systemStatusData.robot = null;
     systemStatusData.subsystems = [];
     systemStatusData.events = [];
+    systemStatusData.liveStatusUnavailable = false;
     systemStatusData.metrics = {
       averageLatency: "—",
       uptime: "—",
@@ -1066,10 +1092,28 @@ async function initializeSystemStatus(
   }
 
   if (statusResult.value === null) {
+    markLiveSystemStatusUnavailable();
+    renderAll();
     return null;
   }
   const telemetryResponse =
     telemetryResult.status === "fulfilled" ? telemetryResult.value : null;
+
+  const unavailableSections = [];
+
+  if (
+    heartbeatResult.status === "rejected" ||
+    heartbeatResult.value === null
+  ) {
+    unavailableSections.push("heartbeat history");
+  }
+
+  if (
+    telemetryResult.status === "rejected" ||
+    telemetryResult.value === null
+  ) {
+    unavailableSections.push("latest telemetry");
+  }
 
   applySystemStatusResponse(statusResult.value, telemetryResponse);
 
@@ -1082,7 +1126,15 @@ async function initializeSystemStatus(
     applyHeartbeatHistory(null);
   }
 
-  setSystemStatusFeedback(null);
+  if (unavailableSections.length > 0) {
+    setSystemStatusFeedback(
+      "warning",
+      `System status loaded, but ${unavailableSections.join(" and ")} could not be loaded.`,
+    );
+  } else {
+    setSystemStatusFeedback(null);
+  }
+
   renderAll();
 
   return robot;
@@ -1101,13 +1153,29 @@ async function refreshSystemStatus(api, options = {}) {
   }
 }
 
+function markLiveSystemStatusUnavailable() {
+  systemStatusData.liveStatusUnavailable = true;
+  systemStatusData.subsystems = systemStatusData.subsystems.map((subsystem) => ({
+    ...subsystem,
+    status: "no-data",
+    heartbeat: "—",
+    detailValue: "—",
+  }));
+  systemStatusData.metrics = {
+    averageLatency: "—",
+    uptime: "—",
+  };
+}
+
 function handleSystemStatusLoadError(error) {
+  markLiveSystemStatusUnavailable();
+
   setSystemStatusFeedback(
     "error",
     "Could not load system status. Check the backend connection and try again.",
   );
 
-  renderHeartbeatUpdated();
+  renderAll();
   console.error("Could not initialize System Status.", error);
 }
 if (typeof window !== "undefined") {

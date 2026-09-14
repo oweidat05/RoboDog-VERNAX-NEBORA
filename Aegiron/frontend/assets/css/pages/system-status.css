@@ -619,39 +619,40 @@
     grid-area: chevron;
   }
 }
-.subsystem-health-card[data-subsystem-id="robot-controller"],
-.subsystem-health-card[data-subsystem-id="backend-server"],
-.subsystem-health-card[data-subsystem-id="database"],
-.subsystem-health-card[data-subsystem-id="network-health"] {
+.subsystem-health-card[data-subsystem-code="robot-controller"],
+.subsystem-health-card[data-subsystem-code="backend-server"],
+.subsystem-health-card[data-subsystem-code="database"],
+.subsystem-health-card[data-subsystem-code="network-health"] {
   --subsystem-accent: #9166e8;
 
   --subsystem-accent-soft:
     rgba(145, 102, 232, 0.1);
 }
 
-.subsystem-health-card[data-subsystem-id="controller-link"],
-.subsystem-health-card[data-subsystem-id="esp32-cam"] {
+.subsystem-health-card[data-subsystem-code="controller-link"],
+.subsystem-health-card[data-subsystem-code="esp32-cam"] {
   --subsystem-accent: #27bfe3;
 
   --subsystem-accent-soft:
     rgba(39, 191, 227, 0.1);
 }
 
-.subsystem-health-card[data-subsystem-id="ai-worker"] {
+.subsystem-health-card[data-subsystem-code="ultrasonic-sensors"],
+.subsystem-health-card[data-subsystem-code="ai-worker"] {
   --subsystem-accent: #f08a2b;
 
   --subsystem-accent-soft:
     rgba(240, 138, 43, 0.1);
 }
 
-.subsystem-health-card[data-subsystem-id="storage"] {
+.subsystem-health-card[data-subsystem-code="storage"] {
   --subsystem-accent: #8fa0b6;
 
   --subsystem-accent-soft:
     rgba(143, 160, 182, 0.1);
 }
 
-.subsystem-health-card[data-subsystem-id="gps-sensor"] {
+.subsystem-health-card[data-subsystem-code="gps-sensor"] {
   --subsystem-accent: #65c87a;
 
   --subsystem-accent-soft:
@@ -1409,6 +1410,12 @@
   border-color: rgba(239, 51, 64, 0.45);
   background-color: rgba(239, 51, 64, 0.08);
   color: #ef3340;
+}
+
+.system-status-feedback[data-state="warning"] {
+  border-color: rgba(240, 138, 43, 0.45);
+  background-color: rgba(240, 138, 43, 0.08);
+  color: #f08a2b;
 }
 
 .system-status-feedback[data-state="empty"] {

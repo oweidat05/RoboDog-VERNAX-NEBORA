@@ -110,6 +110,79 @@ test("system status renders backend text as text instead of HTML", () => {
   );
 });
 
+test("subsystem accent styling uses the stable subsystem code", () => {
+  const { document, elements } = createDocumentStub();
+  const context = vm.createContext({ document });
+
+  vm.runInContext(pageSource, context);
+
+  context.apiResponse = {
+    freshness: {
+      evaluatedAt: "2026-09-13T12:00:00.000Z",
+    },
+    subsystems: [
+      {
+        id: "c2f6450d-105d-488c-9a8f-ea2d780649e6",
+        code: "ultrasonic-sensors",
+        name: "Ultrasonic Sensors",
+        description: "Obstacle sensing",
+        status: "online",
+        isStale: false,
+      },
+    ],
+    events: [],
+  };
+
+  vm.runInContext(
+    "applySystemStatusResponse(apiResponse); renderSubsystemHealth();",
+    context,
+  );
+
+  const renderedHtml = elements.get("[data-subsystem-list]").innerHTML;
+
+  assert.match(
+    renderedHtml,
+    /data-subsystem-id="c2f6450d-105d-488c-9a8f-ea2d780649e6"/,
+  );
+  assert.match(renderedHtml, /data-subsystem-code="ultrasonic-sensors"/);
+});
+
+test("stale or missing subsystem health never displays old latency or uptime", () => {
+  const { document } = createDocumentStub();
+  const context = vm.createContext({ document });
+
+  vm.runInContext(pageSource, context);
+
+  context.apiResponse = {
+    freshness: {
+      evaluatedAt: "2026-09-13T12:00:00.000Z",
+    },
+    subsystems: [
+      {
+        id: "subsystem-1",
+        code: "backend-server",
+        name: "Backend Server",
+        description: "API services",
+        status: "no-data",
+        isStale: true,
+        latencyMs: 12,
+        uptimeSeconds: 3600,
+      },
+    ],
+    events: [],
+  };
+
+  vm.runInContext("applySystemStatusResponse(apiResponse)", context);
+
+  const subsystem = JSON.parse(
+    vm.runInContext("JSON.stringify(systemStatusData.subsystems[0])", context),
+  );
+
+  assert.equal(subsystem.status, "no-data");
+  assert.equal(subsystem.detailLabel, "Latency");
+  assert.equal(subsystem.detailValue, "—");
+});
+
 test("missing heartbeat response clears previously displayed history", () => {
   const { document } = createDocumentStub();
   const context = vm.createContext({ document });
@@ -201,7 +274,7 @@ test("a current fault without a matching recent event stays explicit", () => {
   );
 });
 
-test("a refresh error never labels old heartbeat history as current", () => {
+test("a refresh error invalidates live health while preserving labeled history", () => {
   const { document, elements } = createDocumentStub();
   const context = vm.createContext({
     console: {
@@ -213,18 +286,201 @@ test("a refresh error never labels old heartbeat history as current", () => {
   vm.runInContext(pageSource, context);
 
   context.oldHeartbeatAt = new Date(Date.now() - 125_000).toISOString();
+  context.apiResponse = {
+    freshness: {
+      evaluatedAt: context.oldHeartbeatAt,
+    },
+    subsystems: [
+      {
+        id: "subsystem-1",
+        code: "backend-server",
+        name: "Backend Server",
+        description: "API services",
+        status: "online",
+        isStale: false,
+        lastHeartbeatAt: context.oldHeartbeatAt,
+        latencyMs: 12,
+        uptimeSeconds: 3600,
+      },
+    ],
+    events: [],
+  };
+  context.heartbeatResponse = {
+    windowStart: new Date(Date.now() - 30 * 60_000).toISOString(),
+    windowEnd: context.oldHeartbeatAt,
+    subsystems: [
+      {
+        code: "backend-server",
+        states: Array(30).fill("online"),
+      },
+    ],
+  };
 
   vm.runInContext(
-    "systemStatusData.heartbeatUpdatedAt = oldHeartbeatAt; handleSystemStatusLoadError(new Error('offline'));",
+    "applySystemStatusResponse(apiResponse); applyHeartbeatHistory(heartbeatResponse); handleSystemStatusLoadError(new Error('offline'));",
     context,
   );
 
   const updatedHtml = elements.get("[data-heartbeat-updated]").innerHTML;
   const feedback = elements.get("[data-system-status-feedback]");
+  const state = JSON.parse(
+    vm.runInContext("JSON.stringify(systemStatusData)", context),
+  );
 
+  assert.equal(state.liveStatusUnavailable, true);
+  assert.equal(state.subsystems[0].status, "no-data");
+  assert.equal(state.subsystems[0].heartbeat, "—");
+  assert.equal(state.subsystems[0].detailValue, "—");
+  assert.deepEqual(state.metrics, {
+    averageLatency: "—",
+    uptime: "—",
+  });
+  assert.match(
+    elements.get("[data-health-summary]").innerHTML,
+    /Overall Health: Unknown/,
+  );
+  assert.match(updatedHtml, /Last received/);
   assert.match(updatedHtml, /ago/);
-  assert.doesNotMatch(updatedHtml, /\(Now\)/);
+  assert.match(updatedHtml, /data-health-state="no-data"/);
   assert.equal(feedback.dataset.state, "error");
+});
+
+test("partial refresh failures remain visible without discarding valid status", async () => {
+  const { document, elements } = createDocumentStub();
+  const context = vm.createContext({ document });
+
+  vm.runInContext(pageSource, context);
+
+  context.partialApi = {
+    async getRobots() {
+      return [
+        {
+          id: "robot-1",
+          code: "AEGIRON-01",
+          name: "Robot",
+        },
+      ];
+    },
+    async getRobotSystemStatus() {
+      return {
+        robot: {
+          id: "robot-1",
+          code: "AEGIRON-01",
+          name: "Robot",
+        },
+        freshness: {
+          evaluatedAt: "2026-09-13T12:00:00.000Z",
+        },
+        subsystems: [
+          {
+            id: "subsystem-1",
+            code: "backend-server",
+            name: "Backend Server",
+            description: "API services",
+            status: "online",
+            isStale: false,
+          },
+        ],
+        events: [],
+      };
+    },
+    async getRobotHeartbeatHistory() {
+      throw new Error("heartbeat unavailable");
+    },
+    async getLatestRobotTelemetry() {
+      throw new Error("telemetry unavailable");
+    },
+  };
+
+  await vm.runInContext("initializeSystemStatus(partialApi)", context);
+
+  const feedback = elements.get("[data-system-status-feedback]");
+  const state = JSON.parse(
+    vm.runInContext("JSON.stringify(systemStatusData)", context),
+  );
+
+  assert.equal(state.subsystems[0].status, "online");
+  assert.equal(state.liveStatusUnavailable, false);
+  assert.equal(state.heartbeatUpdatedAt, null);
+  assert.equal(feedback.hidden, false);
+  assert.equal(feedback.dataset.state, "warning");
+  assert.match(feedback.textContent, /heartbeat history/);
+  assert.match(feedback.textContent, /latest telemetry/);
+
+  context.partialApi.getRobotHeartbeatHistory = async () => ({
+    windowStart: "2026-09-13T11:30:00.000Z",
+    windowEnd: "2026-09-13T12:00:00.000Z",
+    subsystems: [
+      {
+        code: "backend-server",
+        states: Array(30).fill("online"),
+      },
+    ],
+  });
+  context.partialApi.getLatestRobotTelemetry = async () => ({ telemetry: null });
+
+  await vm.runInContext("initializeSystemStatus(partialApi)", context);
+
+  assert.equal(feedback.hidden, true);
+  assert.equal(feedback.textContent, "");
+  assert.equal(
+    vm.runInContext("systemStatusData.heartbeatUpdatedAt", context),
+    "2026-09-13T12:00:00.000Z",
+  );
+});
+
+test("an authentication redirect cannot leave previous live health visible", async () => {
+  const { document, elements } = createDocumentStub();
+  const context = vm.createContext({ document });
+
+  vm.runInContext(pageSource, context);
+
+  context.previousSubsystem = {
+    id: "subsystem-1",
+    code: "backend-server",
+    name: "Backend Server",
+    description: "API services",
+    status: "online",
+    heartbeat: "0s ago",
+    detailLabel: "Latency",
+    detailValue: "12 ms",
+    lastFault: "—",
+    heartbeatStates: Array(30).fill("online"),
+  };
+  context.redirectingApi = {
+    async getRobots() {
+      return [{ id: "robot-1", code: "AEGIRON-01", name: "Robot" }];
+    },
+    async getRobotSystemStatus() {
+      return null;
+    },
+    async getRobotHeartbeatHistory() {
+      return null;
+    },
+    async getLatestRobotTelemetry() {
+      return null;
+    },
+  };
+
+  vm.runInContext(
+    "systemStatusData.subsystems = [previousSubsystem];",
+    context,
+  );
+
+  await vm.runInContext("initializeSystemStatus(redirectingApi)", context);
+
+  const state = JSON.parse(
+    vm.runInContext("JSON.stringify(systemStatusData)", context),
+  );
+
+  assert.equal(state.liveStatusUnavailable, true);
+  assert.equal(state.subsystems[0].status, "no-data");
+  assert.equal(state.subsystems[0].heartbeat, "—");
+  assert.equal(state.subsystems[0].detailValue, "—");
+  assert.match(
+    elements.get("[data-health-summary]").innerHTML,
+    /Overall Health: Unknown/,
+  );
 });
 
 test("an empty robot list clears previously displayed robot data", async () => {
