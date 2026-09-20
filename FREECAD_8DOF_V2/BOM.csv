@@ -1,0 +1,17 @@
+Item,Qty,Purpose,Notes
+RCXAZ 14.5 kg.cm servo,8,"Hip + knee, 2 per leg",55×20×39 mm envelope used; verify actual mounting holes and spline
+ESP32-S3,1,Main controller,Rear external 2.4 GHz antenna
+ESP32-CAM,1,Front camera,Lens visible; board inside; front external antenna
+PCA9685,1,Servo PWM driver,Separate motor supply
+MPU6500,1,IMU,Center tray
+INA219 / MCU-219,1,Power monitor,Internal
+DS18B20,1,Temperature,Internal
+VL53L0X,4,Distance sensing,Front/rear/left/right
+AS5600,8,Joint position sensing,One per servo; needs 8 diametric magnets
+SFM-20B,1,User module,Universal tray
+GY-NEO6MV2,1,GPS,Keep RF area clear
+2S LiPo,2,Motor battery + logic battery,Reserved bay; final battery dimensions not yet fixed
+Perfboard,1,Soldered wiring,Internal tray
+Fine dust mesh,2,Side ventilation backing,Install behind vent cuts
+Rubber foot pads,4,Ground grip,Attach to aluminum foot cores
+M3 hardware,as needed,Assembly,Shop to choose lengths based on spacers/brackets

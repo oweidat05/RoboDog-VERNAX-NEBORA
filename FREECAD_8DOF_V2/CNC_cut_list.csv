@@ -1,0 +1,25 @@
+Part,Qty,Thickness_mm,Material,Notes,DXF,STEP
+01_Body_Bottom_Octagonal,1,2.0,2 mm aluminum,Closed faceted floor,DXF_CNC_2mm/01_Body_Bottom_Octagonal.dxf,STEP_PARTS/01_Body_Bottom_Octagonal.step
+02_Long_Side_Wall_With_Vents,2,2.0,2 mm aluminum,Five diagonal ventilation cuts + side VL53L0X window,DXF_CNC_2mm/02_Long_Side_Wall_With_Vents.dxf,STEP_PARTS/02_Long_Side_Wall_With_Vents.step
+03_Front_Camera_Face,1,2.0,2 mm aluminum,"FRONT=-X; camera centered, sensor windows",DXF_CNC_2mm/03_Front_Camera_Face.dxf,STEP_PARTS/03_Front_Camera_Face.step
+04_Rear_Exhaust_Face,1,2.0,2 mm aluminum,REAR=+X; rear ranging + exhaust,DXF_CNC_2mm/04_Rear_Exhaust_Face.dxf,STEP_PARTS/04_Rear_Exhaust_Face.step
+05_Vertical_Corner_Chamfer,4,2.0,2 mm aluminum,Closes front/rear lower corner gaps,DXF_CNC_2mm/05_Vertical_Corner_Chamfer.dxf,STEP_PARTS/05_Vertical_Corner_Chamfer.step
+06_Long_Upper_Slope,2,2.0,2 mm aluminum,Faceted upper shoulder panels,DXF_CNC_2mm/06_Long_Upper_Slope.dxf,STEP_PARTS/06_Long_Upper_Slope.step
+07_FrontRear_Hood_Slope,2,2.0,2 mm aluminum,Upper front/rear hood panels,DXF_CNC_2mm/07_FrontRear_Hood_Slope.dxf,STEP_PARTS/07_FrontRear_Hood_Slope.step
+08_Upper_Corner_Triangle_Facet,4,2.0,2 mm aluminum,Closes upper corner gaps,DXF_CNC_2mm/08_Upper_Corner_Triangle_Facet.dxf,STEP_PARTS/08_Upper_Corner_Triangle_Facet.step
+09_Fixed_Roof_End,2,2.0,2 mm aluminum,Fixed front/rear roof ends,DXF_CNC_2mm/09_Fixed_Roof_End.dxf,STEP_PARTS/09_Fixed_Roof_End.step
+10_Sliding_Top_Cover,1,2.0,2 mm aluminum,Slides rearward +X like a drawer,DXF_CNC_2mm/10_Sliding_Top_Cover.dxf,STEP_PARTS/10_Sliding_Top_Cover.step
+11_Sliding_Rail,2,2.0,2 mm aluminum,Guide rails for top cover,DXF_CNC_2mm/11_Sliding_Rail.dxf,STEP_PARTS/11_Sliding_Rail.step
+12_Electronics_Tray,1,2.0,2 mm aluminum,Internal universal electronics/battery tray,DXF_CNC_2mm/12_Electronics_Tray.dxf,STEP_PARTS/12_Electronics_Tray.step
+13_VL53L0X_Bracket,4,2.0,2 mm aluminum,Front/rear/left/right brackets,DXF_CNC_2mm/13_VL53L0X_Bracket.dxf,STEP_PARTS/13_VL53L0X_Bracket.step
+14_ESP32CAM_Bracket,1,2.0,2 mm aluminum,Front camera bracket,DXF_CNC_2mm/14_ESP32CAM_Bracket.dxf,STEP_PARTS/14_ESP32CAM_Bracket.step
+15_AS5600_Bracket,8,2.0,2 mm aluminum,One per servo joint,DXF_CNC_2mm/15_AS5600_Bracket.dxf,STEP_PARTS/15_AS5600_Bracket.step
+16_Antenna_Bulkhead_Reinforcement,2,2.0,2 mm aluminum,Front camera antenna + rear ESP32-S3 antenna,DXF_CNC_2mm/16_Antenna_Bulkhead_Reinforcement.dxf,STEP_PARTS/16_Antenna_Bulkhead_Reinforcement.step
+17_RCXAZ_Adjustable_Servo_Cradle,8,2.0,2 mm aluminum,Adjustable servo mounting due unverified ear spacing,DXF_CNC_2mm/17_RCXAZ_Adjustable_Servo_Cradle.dxf,STEP_PARTS/17_RCXAZ_Adjustable_Servo_Cradle.step
+18_RCXAZ_Clamp_Strip,16,2.0,2 mm aluminum,Two clamp strips per servo,DXF_CNC_2mm/18_RCXAZ_Clamp_Strip.dxf,STEP_PARTS/18_RCXAZ_Clamp_Strip.step
+19_Upper_Leg_Plate_ReferenceStyle,8,2.0,2 mm aluminum,Twin plates; 350 mm CTC,DXF_CNC_2mm/19_Upper_Leg_Plate_ReferenceStyle.dxf,STEP_PARTS/19_Upper_Leg_Plate_ReferenceStyle.step
+20_Lower_Leg_Plate_ReferenceStyle,8,2.0,2 mm aluminum,Twin plates; 380 mm CTC,DXF_CNC_2mm/20_Lower_Leg_Plate_ReferenceStyle.dxf,STEP_PARTS/20_Lower_Leg_Plate_ReferenceStyle.step
+21_Leg_Spacer_Bridge,12,2.0,2 mm aluminum,Twin-plate spacing bridges,DXF_CNC_2mm/21_Leg_Spacer_Bridge.dxf,STEP_PARTS/21_Leg_Spacer_Bridge.step
+22_Joint_Cover_Disc,8,2.0,2 mm aluminum,Visible hip/knee joint covers,DXF_CNC_2mm/22_Joint_Cover_Disc.dxf,STEP_PARTS/22_Joint_Cover_Disc.step
+23_Servo_Horn_Adapter,8,2.0,2 mm aluminum,Adapter to supplied servo horn,DXF_CNC_2mm/23_Servo_Horn_Adapter.dxf,STEP_PARTS/23_Servo_Horn_Adapter.step
+24_Foot_Aluminum_Core,4,2.0,2 mm aluminum,Add rubber pad below,DXF_CNC_2mm/24_Foot_Aluminum_Core.dxf,STEP_PARTS/24_Foot_Aluminum_Core.step
