@@ -18,10 +18,10 @@ const TELEMETRY_FIELDS = [
   ["longitude", "longitude", "gps", "longitude"],
   ["altitudeM", "altitude_m", "gps", "altitudeM"],
   ["gpsSatelliteCount", "gps_satellite_count", "gps", "satelliteCount"],
-  ["ultrasonicFrontCm", "ultrasonic_front_cm", "ultrasonic", "frontCm"],
-  ["ultrasonicLeftCm", "ultrasonic_left_cm", "ultrasonic", "leftCm"],
-  ["ultrasonicRightCm", "ultrasonic_right_cm", "ultrasonic", "rightCm"],
-  ["ultrasonicRearCm", "ultrasonic_rear_cm", "ultrasonic", "rearCm"],
+ ["ultrasonicFrontCm", "ultrasonic_front_cm", "distanceSensors", "frontCm"],
+["ultrasonicLeftCm", "ultrasonic_left_cm", "distanceSensors", "leftCm"],
+["ultrasonicRightCm", "ultrasonic_right_cm", "distanceSensors", "rightCm"],
+["ultrasonicRearCm", "ultrasonic_rear_cm", "distanceSensors", "rearCm"],
 ];
 
 export function buildLatestTelemetryReadQuery(robotId) {

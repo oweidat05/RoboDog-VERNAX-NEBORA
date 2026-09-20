@@ -1,0 +1,427 @@
+const assert = require("node:assert/strict");
+const { readFileSync } = require("node:fs");
+const { join } = require("node:path");
+const { test } = require("node:test");
+const vm = require("node:vm");
+
+const source = readFileSync(
+  join(__dirname, "../assets/js/pages/telemetry.js"),
+  "utf8",
+);
+const readingUtilsSource = readFileSync(
+  join(__dirname, "../assets/js/shared/reading-utils.js"),
+  "utf8",
+);
+// Exercise the actual functions without starting the browser's polling timer.
+const bootstrap = source.search(/\r?\ndocument\r?\n/);
+const functions =
+  source.slice(0, bootstrap) +
+  "\n" +
+  source.slice(source.indexOf("function changeTelemetryTablePage"));
+
+class Element {
+  constructor() {
+    this.children = [];
+    this.attributes = {};
+    this.dataset = {};
+    this.textContent = "";
+    this.nodes = new Map();
+  }
+  setAttribute(key, value) {
+    this.attributes[key] = value;
+  }
+  append(child) {
+    this.children.push(child);
+  }
+  replaceChildren() {
+    this.children = [];
+  }
+  click() {
+    this.clicks = (this.clicks ?? 0) + 1;
+  }
+  querySelector(key) {
+    if (!this.nodes.has(key)) this.nodes.set(key, new Element());
+    return this.nodes.get(key);
+  }
+}
+const robot = { id: "robot-1", code: "AEGIRON-01" };
+function sample(id) {
+  return {
+    id,
+    observedAt: "2026-09-17T10:00:00.000Z",
+    receivedAt: "2026-09-17T10:00:01.000Z",
+    orientation: { rollDeg: 0 },
+    distanceSensors: { frontCm: 72.5 },
+  };
+}
+function page(number, count = 201, size = 100) {
+  return {
+    page: number,
+    pageSize: size,
+    range: "1h",
+    snapshot: "one-snapshot",
+    totalCount: count,
+    totalPages: Math.ceil(count / size),
+    windowStart: "2026-09-17T09:00:00.000Z",
+    windowEnd: "2026-09-17T10:00:00.000Z",
+    samples: Array.from(
+      { length: Math.min(size, Math.max(0, count - (number - 1) * size)) },
+      (_, i) => sample((number - 1) * size + i + 1),
+    ),
+  };
+}
+function setup(api = {}) {
+  const elements = new Map(
+    [
+      ".telemetry-raw-panel",
+      "[data-telemetry-export]",
+      "[data-telemetry-export-cancel]",
+      "[data-telemetry-export-status]",
+      "[data-telemetry-export-download]",
+      "[data-telemetry-source]",
+    ].map((key) => [key, new Element()]),
+  );
+  const document = {
+    querySelector: (key) => elements.get(key) ?? null,
+    querySelectorAll: () => [],
+    createElement: () => new Element(),
+    createElementNS: () => new Element(),
+  };
+  const blobs = [];
+  const revoked = [];
+  const context = vm.createContext({
+    document,
+    TextEncoder,
+    Blob,
+    robot,
+    URL: {
+      createObjectURL: (blob) => {
+        blobs.push(blob);
+        return `blob:test-${blobs.length}`;
+      },
+      revokeObjectURL: (url) => revoked.push(url),
+    },
+    console: { log() {}, error() {}, info() {} },
+    window: {
+      aegironRobotApi: {
+        getRobots: async () => [robot],
+        getLatestRobotTelemetry: async () => ({ telemetry: null }),
+        getRobotTelemetryHistory: async () => ({ samples: [] }),
+        ...api,
+      },
+    },
+    downloads: [],
+  });
+  vm.runInContext(readingUtilsSource, context);
+  vm.runInContext(
+    readFileSync(
+      join(__dirname, "../assets/js/components/telemetry-widgets.js"),
+      "utf8",
+    ),
+    context,
+  );
+  vm.runInContext(
+    readFileSync(
+      join(__dirname, "../assets/js/shared/telemetry-history.js"),
+      "utf8",
+    ),
+    context,
+  );
+  vm.runInContext(functions, context);
+  const run = (text) => vm.runInContext(text, context);
+  const nativeDownload = run("downloadTelemetryCsv");
+  run(
+    "telemetryState.robot = robot; telemetryState.robots = [robot]; downloadTelemetryCsv = (parts, filename) => downloads.push({parts, filename});",
+  );
+  return {
+    context,
+    elements,
+    run,
+    state: run("telemetryState"),
+    downloads: context.downloads,
+    nativeDownload,
+    blobs,
+    revoked,
+  };
+}
+async function flush() {
+  for (let i = 0; i < 20; i++) await Promise.resolve();
+}
+
+test("CSV keeps UTC, null cells, zero and all 20 fields, escaping quotes and commas", () => {
+  const { run, context } = setup();
+  context.samples = [sample(1)];
+  const lines = run("buildTelemetryCsv(samples)").split("\r\n");
+  assert.equal(lines.length, 2);
+  assert.equal(lines[0].split(",").length, 20);
+  const cells = lines[1].split(",");
+  assert.equal(cells[3], '"0"');
+  assert.equal(cells[4], "");
+  assert.equal(cells[16], '"72.5"');
+  assert.match(cells[1], /Z"$/);
+  assert.equal(run("escapeCsvValue('Sensor, \"A\"')"), '"Sensor, ""A"""');
+});
+test("download creates a UTF-8 CSV blob, keeps a direct link, and releases the previous URL", async () => {
+  const h = setup();
+  h.nativeDownload(['"sample_id"\r\n"1"\r\n'], "readings.csv");
+  const link = h.elements.get("[data-telemetry-export-download]");
+  assert.equal(link.download, "readings.csv");
+  assert.equal(link.href, "blob:test-1");
+  assert.equal(link.clicks, 1);
+  const bytes = new Uint8Array(await h.blobs[0].arrayBuffer());
+  assert.deepEqual([...bytes.slice(0, 3)], [239, 187, 191]);
+  assert.match(await h.blobs[0].text(), /"sample_id"\r\n"1"/);
+  h.nativeDownload(["new"], "new.csv");
+  assert.deepEqual(h.revoked, ["blob:test-1"]);
+});
+test("export retrieves every page with the first snapshot and does not change browsing", async () => {
+  const calls = [];
+  const h = setup({
+    getRobotTelemetrySamples: async (...args) => {
+      calls.push(args);
+      return page(args[2]);
+    },
+  });
+  h.state.table.page = 2;
+  h.state.table.isLive = false;
+  h.state.table.snapshot = "browsing";
+  await h.run("exportTelemetryData()");
+  assert.deepEqual(
+    calls.map((args) => args[4]),
+    [null, "one-snapshot", "one-snapshot"],
+  );
+  assert.equal(h.downloads.length, 1);
+  assert.equal(h.downloads[0].parts.join("").trim().split("\r\n").length, 202);
+  assert.equal(h.state.table.snapshot, "browsing");
+  assert.equal(h.state.table.page, 2);
+  assert.match(h.downloads[0].filename, /^AEGIRON-01-telemetry-1h-/);
+  assert.equal(h.state.export.running, false);
+});
+test("export never downloads partial or inconsistent results", async () => {
+  for (const fault of [
+    "network",
+    "duplicate",
+    "snapshot",
+    "missing",
+    "unauthorized",
+  ]) {
+    const h = setup({
+      getRobotTelemetrySamples: async (_id, _range, n) => {
+        if (n === 1) return page(n);
+        if (fault === "network") throw Error("offline");
+        if (fault === "unauthorized") return null;
+        const result = page(n);
+        if (fault === "duplicate") result.samples[0].id = 1;
+        if (fault === "snapshot") result.snapshot = "changed";
+        if (fault === "missing") result.samples.pop();
+        return result;
+      },
+    });
+    await h.run("exportTelemetryData()");
+    assert.equal(h.downloads.length, 0, fault);
+    assert.equal(h.state.export.isError, true, fault);
+    assert.equal(h.state.export.running, false);
+  }
+});
+test("cancel and repeated clicks do not create overlapping exports or downloads", async () => {
+  let finish;
+  let calls = 0;
+  const h = setup({
+    getRobotTelemetrySamples: () => {
+      calls++;
+      return new Promise((resolve) => {
+        finish = resolve;
+      });
+    },
+  });
+  const pending = h.run("exportTelemetryData()");
+  await h.run("exportTelemetryData()");
+  h.run("cancelTelemetryExport()");
+  finish(page(1));
+  await pending;
+  assert.equal(calls, 1);
+  assert.equal(h.downloads.length, 0);
+  assert.equal(h.state.export.isError, false);
+  assert.match(h.state.export.message, /cancelled/);
+});
+test("empty export reports no data without creating a misleading file", async () => {
+  const h = setup({ getRobotTelemetrySamples: async () => page(1, 0) });
+  await h.run("exportTelemetryData()");
+  assert.equal(h.downloads.length, 0);
+  assert.match(h.state.export.message, /No telemetry/);
+});
+test("table paging preserves snapshot and pauses periodic table requests", async () => {
+  const calls = [];
+  const h = setup({
+    getRobotTelemetrySamples: async (...args) => {
+      calls.push(args);
+      return page(args[2], 101, 50);
+    },
+  });
+  await h.run("loadTelemetryTable(robot.id)");
+  const panel = h.elements.get(".telemetry-raw-panel");
+  const row = panel.querySelector("[data-telemetry-table-body]").children[0];
+  assert.equal(row.children.length, 11);
+  assert.equal(row.children[1].textContent, "0");
+  assert.equal(row.children[2].textContent, "—");
+  h.run("changeTelemetryTablePage(1)");
+  await flush();
+  assert.equal(calls[1][4], "one-snapshot");
+  assert.equal(h.state.table.page, 2);
+  assert.equal(h.state.table.isLive, false);
+  await h.run("initializeTelemetry()");
+  assert.equal(calls.length, 2);
+  h.run("returnToLatestTelemetry()");
+  await flush();
+  assert.equal(calls[2][4], null);
+  assert.equal(h.state.table.page, 1);
+  assert.equal(h.state.table.isLive, true);
+});
+test("changing range invalidates pending table data", async () => {
+  let finish;
+  const h = setup({
+    getRobotTelemetrySamples: () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  });
+  const pending = h.run("loadTelemetryTable(robot.id)");
+  h.run('telemetryState.range="6h";resetTelemetryTable();');
+  finish(page(1, 2, 50));
+  await pending;
+  assert.equal(h.state.table.data, null);
+  assert.equal(h.state.table.isLoading, false);
+});
+test("shared snapshots update cards and invalidate old records after robot changes", () => {
+  const h = setup();
+  const second = { id: "robot-2", code: "AEGIRON-02" };
+  h.context.snapshot = {
+    robots: [robot, second],
+    robot,
+    telemetry: sample(1),
+    freshness: { staleAfterMs: 60000 },
+    hasLoaded: true,
+    isLoading: false,
+    error: null,
+  };
+  h.run("applyTelemetrySnapshot(snapshot)");
+  assert.equal(h.state.latest.id, 1);
+  h.state.table.page = 2;
+  h.state.table.isLive = false;
+  h.run("applyTelemetrySnapshot(snapshot)");
+  assert.equal(h.state.table.page, 2);
+  assert.equal(h.state.table.isLive, false);
+  h.context.snapshot.robot = second;
+  h.context.snapshot.telemetry = null;
+  h.run("applyTelemetrySnapshot(snapshot)");
+  assert.equal(h.state.table.page, 1);
+  assert.equal(h.state.latest, null);
+  h.context.snapshot = {
+    robots: [],
+    robot: null,
+    telemetry: null,
+    freshness: null,
+    hasLoaded: true,
+    error: "offline",
+  };
+  h.run("applyTelemetrySnapshot(snapshot)");
+  assert.equal(h.state.table.data, null);
+  assert.match(h.state.table.error, /Could not load/);
+});
+
+test("freshness expires in the browser even before another server response arrives", () => {
+  const h = setup();
+  const now = Date.now();
+  h.state.freshness = { staleAfterMs: 60000 };
+  const date = new Date(now - 61000).toISOString();
+  h.state.latest = {
+    robotBattery: { percentage: 0 },
+    fieldMetadata: {
+      robotBattery: {
+        percentage: { isStale: false, observedAt: date, receivedAt: date },
+      },
+    },
+  };
+  assert.equal(
+    h.run('getFreshTelemetryValue("robotBattery","percentage")'),
+    null,
+  );
+  h.state.latest.fieldMetadata.robotBattery.percentage.observedAt = new Date(
+    now,
+  ).toISOString();
+  h.state.latest.fieldMetadata.robotBattery.percentage.receivedAt = new Date(
+    now,
+  ).toISOString();
+  assert.equal(h.run('getFreshTelemetryValue("robotBattery","percentage")'), 0);
+});
+test("GPS rejects mixed coordinate pairs and keeps a visible extent for a single point", () => {
+  const h = setup();
+  const metadata = { sampleId: 1, observedAt: "2026-09-17T10:00:00Z" };
+  h.state.history = {
+    samples: [
+      {
+        gps: { latitude: 0, longitude: 0 },
+        fieldMetadata: {
+          gps: { latitude: metadata, longitude: { ...metadata, sampleId: 2 } },
+        },
+      },
+    ],
+  };
+  assert.equal(h.run("getGpsHistoryPoints()[0]"), null);
+  h.state.history.samples[0].fieldMetadata.gps.longitude.sampleId = 1;
+  const position = h.run(
+    "getGpsHistoryPosition(getGpsHistoryPoints()[0],getGpsHistoryBounds(getGpsHistoryPoints()))",
+  );
+  assert.equal(position.x, 248);
+  assert.equal(position.y, 64);
+});
+
+const apiSource = readFileSync(
+  join(__dirname, "../assets/js/api/robot-api.js"),
+  "utf8",
+);
+test("samples API encodes the snapshot and requests authenticated original records", async () => {
+  let requested, options;
+  const window = {
+    location: { hostname: "127.0.0.1" },
+    AbortController,
+    setTimeout: () => 1,
+    clearTimeout() {},
+    fetch: async (url, opts) => {
+      requested = url;
+      options = opts;
+      return { status: 200, ok: true, json: async () => page(2, 201, 100) };
+    },
+  };
+  vm.runInNewContext(apiSource, { window, URLSearchParams });
+  await window.aegironRobotApi.getRobotTelemetrySamples(
+    "robot-1",
+    "6h",
+    2,
+    100,
+    "abc+/=",
+  );
+  const url = new URL(requested);
+  assert.equal(url.pathname, "/api/robots/robot-1/telemetry/samples");
+  assert.equal(url.searchParams.get("snapshot"), "abc+/=");
+  assert.equal(url.searchParams.get("range"), "6h");
+  assert.equal(options.credentials, "include");
+});
+test("samples API rejects malformed pagination instead of rendering it", async () => {
+  const window = {
+    location: { hostname: "127.0.0.1" },
+    AbortController,
+    setTimeout: () => 1,
+    clearTimeout() {},
+    fetch: async () => ({
+      status: 200,
+      ok: true,
+      json: async () => ({ ...page(1), totalPages: -1 }),
+    }),
+  };
+  vm.runInNewContext(apiSource, { window, URLSearchParams });
+  await assert.rejects(
+    window.aegironRobotApi.getRobotTelemetrySamples("robot-1"),
+    (error) => error.code === "INVALID_TELEMETRY_SAMPLES_RESPONSE",
+  );
+});

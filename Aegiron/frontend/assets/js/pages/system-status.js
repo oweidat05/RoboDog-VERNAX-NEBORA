@@ -28,10 +28,16 @@ const systemStatusData = {
     uptime: "—",
   },
 };
-const SYSTEM_STATUS_REFRESH_INTERVAL_MS =
-  10 * 1000;
+const HEARTBEAT_REFRESH_INTERVAL_MS = 10_000;
 
-let isSystemStatusRefreshRunning = false;
+let systemStatusRobotVersion = 0;
+let heartbeatUnavailable = false;
+let systemStatusRequestFailed = false;
+let latestSystemStatusResponse = null;
+let latestHeartbeatResponse = null;
+let lastHeartbeatRequestAt = null;
+let isHeartbeatRefreshRunning = false;
+let pendingHeartbeatRefresh = false;
 const systemStatusFeedback = document.querySelector(
   "[data-system-status-feedback]",
 );
@@ -137,15 +143,17 @@ const ultrasonicDirectionByField = Object.freeze({
   rearCm: "Rear",
 });
 
-function findNearestFreshUltrasonicReading(telemetry) {
+function findNearestFreshUltrasonicReading(telemetry, freshness) {
   let nearestReading = null;
 
   for (const [field, direction] of Object.entries(ultrasonicDirectionByField)) {
-    const value = telemetry?.ultrasonic?.[field];
+    const value = window.aegironReadings.getFreshReading(
+      { telemetry, freshness },
+      "distanceSensors",
+      field,
+    );
 
-    const metadata = telemetry?.fieldMetadata?.ultrasonic?.[field];
-
-    if (!Number.isFinite(value) || metadata?.isStale !== false) {
+    if (value === null || value < 0) {
       continue;
     }
 
@@ -159,9 +167,12 @@ function findNearestFreshUltrasonicReading(telemetry) {
 
   return nearestReading;
 }
-function getSubsystemDetail(subsystem, telemetry) {
+function getSubsystemDetail(subsystem, telemetry, freshness) {
   if (subsystem.code === "ultrasonic-sensors") {
-    const nearestReading = findNearestFreshUltrasonicReading(telemetry);
+    const nearestReading = findNearestFreshUltrasonicReading(
+      telemetry,
+      freshness,
+    );
 
     return {
       label: "Nearest",
@@ -259,11 +270,7 @@ function mapEventForDisplay(event) {
 }
 const healthSummaryContainer = document.querySelector("[data-health-summary]");
 
-function normalizeHealthState(state) {
-  return ["online", "degraded", "offline", "no-data"].includes(state)
-    ? state
-    : "no-data";
-}
+const normalizeHealthState = window.aegironReadings.normalizeHealthState;
 
 function getHealthCounts(subsystems) {
   const counts = {
@@ -285,8 +292,9 @@ function mapSubsystemForDisplay(
   evaluatedAt,
   lastFaultByCode,
   telemetry,
+  freshness,
 ) {
-  const detail = getSubsystemDetail(subsystem, telemetry);
+  const detail = getSubsystemDetail(subsystem, telemetry, freshness);
   const status = normalizeHealthState(subsystem.status);
   const lastFault = lastFaultByCode.get(subsystem.code);
 
@@ -338,31 +346,51 @@ function buildSystemMetrics(subsystems) {
   };
 }
 function applySystemStatusResponse(response, telemetryResponse = null) {
+  latestSystemStatusResponse = response ?? null;
+  const now = Date.now();
+
   const subsystems = Array.isArray(response?.subsystems)
-    ? response.subsystems
+    ? response.subsystems.map((subsystem) => {
+        return {
+          ...subsystem,
+          status: window.aegironReadings.getFreshHealthState(
+            subsystem,
+            response.freshness,
+            now,
+          ),
+        };
+      })
     : [];
 
   const events = Array.isArray(response?.events) ? response.events : [];
 
-  const evaluatedAt = response?.freshness?.evaluatedAt ?? null;
+  const evaluatedAt = new Date(now).toISOString();
   const telemetry = telemetryResponse?.telemetry ?? null;
-
+  const freshness = telemetryResponse?.freshness ?? null;
   const lastFaultByCode = buildLastFaultBySubsystemCode(events);
 
   systemStatusData.liveStatusUnavailable = false;
   systemStatusData.robot = response?.robot ?? null;
 
   systemStatusData.subsystems = subsystems.map((subsystem) =>
-    mapSubsystemForDisplay(subsystem, evaluatedAt, lastFaultByCode, telemetry),
+    mapSubsystemForDisplay(
+      subsystem,
+      evaluatedAt,
+      lastFaultByCode,
+      telemetry,
+      freshness,
+    ),
   );
 
   systemStatusData.events = events.map((event) => mapEventForDisplay(event));
 
   systemStatusData.metrics = buildSystemMetrics(subsystems);
+  applyHeartbeatHistory(latestHeartbeatResponse);
 
   return systemStatusData;
 }
 function applyHeartbeatHistory(response) {
+  latestHeartbeatResponse = response ?? null;
   const heartbeatRows = Array.isArray(response?.subsystems)
     ? response.subsystems
     : [];
@@ -1044,154 +1072,258 @@ function renderAll() {
 
 renderAll();
 
-async function initializeSystemStatus(
-  api,
-  { showLoading = true } = {},
-) {
-  if (showLoading) {
-    setSystemStatusFeedback("loading", "Loading system status...");
-  }
+function clearSystemStatusData() {
+  latestSystemStatusResponse = null;
+  systemStatusData.robot = null;
+  systemStatusData.subsystems = [];
+  systemStatusData.events = [];
+  systemStatusData.liveStatusUnavailable = false;
+  systemStatusData.metrics = { averageLatency: "—", uptime: "—" };
+  applyHeartbeatHistory(null);
+}
 
-  if (!api || typeof api.getRobots !== "function") {
-    throw new Error("Robot API is unavailable.");
-  }
-
-  const robots = await api.getRobots();
-
-  if (robots.length === 0) {
-    systemStatusData.robot = null;
-    systemStatusData.subsystems = [];
-    systemStatusData.events = [];
-    systemStatusData.liveStatusUnavailable = false;
-    systemStatusData.metrics = {
-      averageLatency: "—",
-      uptime: "—",
-    };
-
-    applyHeartbeatHistory(null);
-
-    setSystemStatusFeedback("empty", "No robots are configured.");
-
-    renderAll();
-    return null;
-  }
-
-  const robot = robots[0];
-
-  systemStatusData.robot = robot;
-
-  const [statusResult, heartbeatResult, telemetryResult] =
-    await Promise.allSettled([
-      api.getRobotSystemStatus(robot.id),
-      api.getRobotHeartbeatHistory(robot.id),
-      api.getLatestRobotTelemetry(robot.id),
-    ]);
-
-  if (statusResult.status === "rejected") {
-    throw statusResult.reason;
-  }
-
-  if (statusResult.value === null) {
-    markLiveSystemStatusUnavailable();
-    renderAll();
-    return null;
-  }
-  const telemetryResponse =
-    telemetryResult.status === "fulfilled" ? telemetryResult.value : null;
-
-  const unavailableSections = [];
-
-  if (
-    heartbeatResult.status === "rejected" ||
-    heartbeatResult.value === null
-  ) {
-    unavailableSections.push("heartbeat history");
-  }
-
-  if (
-    telemetryResult.status === "rejected" ||
-    telemetryResult.value === null
-  ) {
-    unavailableSections.push("latest telemetry");
-  }
-
-  applySystemStatusResponse(statusResult.value, telemetryResponse);
-
-  if (
-    heartbeatResult.status === "fulfilled" &&
-    heartbeatResult.value !== null
-  ) {
-    applyHeartbeatHistory(heartbeatResult.value);
-  } else {
-    applyHeartbeatHistory(null);
-  }
-
-  if (unavailableSections.length > 0) {
+function renderSystemStatusAvailability(snapshot) {
+  if (systemStatusRequestFailed) return;
+  const unavailable = [];
+  if (heartbeatUnavailable) unavailable.push("heartbeat history");
+  if (snapshot.error) unavailable.push("latest telemetry");
+  if (unavailable.length) {
     setSystemStatusFeedback(
       "warning",
-      `System status loaded, but ${unavailableSections.join(" and ")} could not be loaded.`,
+      "System status loaded, but " +
+        unavailable.join(" and ") +
+        " could not be loaded.",
     );
   } else {
     setSystemStatusFeedback(null);
   }
-
-  renderAll();
-
-  return robot;
 }
-async function refreshSystemStatus(api, options = {}) {
-  if (isSystemStatusRefreshRunning) {
-    return null;
+
+function updateSystemStatusDistances(snapshot) {
+  for (const subsystem of systemStatusData.subsystems) {
+    if (subsystem.code !== "ultrasonic-sensors") continue;
+    const detail = getSubsystemDetail(
+      subsystem,
+      snapshot.telemetry,
+      snapshot.freshness,
+    );
+    subsystem.detailLabel = detail.label;
+    subsystem.detailValue = detail.value;
+  }
+}
+function receiveSharedSystemStatus(snapshot) {
+  const robotSnapshot = window.aegironRobotData.getSnapshot();
+
+  if (!snapshot.robot) {
+    if (robotSnapshot.robot) {
+      systemStatusRequestFailed = true;
+      markLiveSystemStatusUnavailable();
+      setSystemStatusFeedback("warning", "System status is unavailable.");
+      renderAll();
+    }
+    return;
   }
 
-  isSystemStatusRefreshRunning = true;
+  if (snapshot.robot.id !== robotSnapshot.robot?.id) {
+    return;
+  }
+
+  if (snapshot.error) {
+    systemStatusRequestFailed = true;
+    markLiveSystemStatusUnavailable();
+
+    setSystemStatusFeedback(
+      "error",
+      "Could not load system status. Check the backend connection and try again.",
+    );
+
+    renderAll();
+    return;
+  }
+
+  if (!snapshot.response) {
+    setSystemStatusFeedback("loading", "Loading system status...");
+    renderAll();
+    return;
+  }
+
+  applySystemStatusResponse(snapshot.response, robotSnapshot);
+
+  systemStatusRequestFailed = false;
+
+  renderSystemStatusAvailability(robotSnapshot);
+  renderAll();
+}
+function receiveSystemStatusSnapshot(snapshot) {
+  const changedRobot = systemStatusData.robot?.id !== snapshot.robot?.id;
+  if (changedRobot) {
+    systemStatusRobotVersion += 1;
+    lastHeartbeatRequestAt = null;
+    pendingHeartbeatRefresh = false;
+    heartbeatUnavailable = false;
+    systemStatusRequestFailed = false;
+    clearSystemStatusData();
+  }
+  systemStatusData.robot = snapshot.robot;
+  if (!snapshot.robot) {
+    clearSystemStatusData();
+    if (snapshot.error)
+      setSystemStatusFeedback(
+        "error",
+        "Could not load robot data. Check the backend connection and try again.",
+      );
+    else if (!snapshot.hasLoaded || snapshot.isLoading)
+      setSystemStatusFeedback("loading", "Loading system status...");
+    else setSystemStatusFeedback("empty", "No robots are configured.");
+    renderAll();
+    return;
+  }
+  updateSystemStatusDistances(snapshot);
+  if (
+    !snapshot.isLoading &&
+    snapshot.hasLoaded &&
+    latestSystemStatusResponse !== null
+  ) {
+    renderSystemStatusAvailability(snapshot);
+  }
+  renderAll();
+  if (
+    snapshot.hasLoaded &&
+    !snapshot.isLoading &&
+    (lastHeartbeatRequestAt === null ||
+      Date.now() - lastHeartbeatRequestAt >= HEARTBEAT_REFRESH_INTERVAL_MS)
+  ) {
+    void refreshHeartbeatHistory(
+      window.aegironRobotApi,
+      lastHeartbeatRequestAt === null,
+    ).catch((error) => {
+      console.error("Could not refresh heartbeat history:", error);
+    });
+  }
+}
+async function loadHeartbeatHistory(api) {
+  const snapshot = window.aegironRobotData.getSnapshot();
+  const robot = snapshot.robot;
+
+  if (!robot) {
+    return;
+  }
+
+  const requestVersion = systemStatusRobotVersion;
+
+  const isCurrent = () => {
+    return (
+      requestVersion === systemStatusRobotVersion &&
+      robot.id === window.aegironRobotData.getSnapshot().robot?.id
+    );
+  };
+
+  lastHeartbeatRequestAt = Date.now();
+
+  let response = null;
 
   try {
-    return await initializeSystemStatus(api, options);
+    response = await api.getRobotHeartbeatHistory(robot.id);
+  } catch {
+    response = null;
+  }
+
+  if (!isCurrent()) {
+    return;
+  }
+
+  heartbeatUnavailable = response === null;
+
+  applyHeartbeatHistory(response);
+
+  if (latestSystemStatusResponse !== null) {
+    renderSystemStatusAvailability(window.aegironRobotData.getSnapshot());
+  }
+
+  renderAll();
+}
+async function refreshHeartbeatHistory(api, queueIfBusy = false) {
+  if (isHeartbeatRefreshRunning) {
+    if (queueIfBusy) {
+      pendingHeartbeatRefresh = true;
+    }
+
+    return;
+  }
+
+  isHeartbeatRefreshRunning = true;
+
+  try {
+    do {
+      pendingHeartbeatRefresh = false;
+
+      await loadHeartbeatHistory(api);
+
+      const snapshot = window.aegironRobotData.getSnapshot();
+
+      if (!snapshot.robot || !snapshot.hasLoaded || snapshot.isLoading) {
+        break;
+      }
+    } while (pendingHeartbeatRefresh);
   } finally {
-    isSystemStatusRefreshRunning = false;
+    isHeartbeatRefreshRunning = false;
   }
 }
-
 function markLiveSystemStatusUnavailable() {
   systemStatusData.liveStatusUnavailable = true;
-  systemStatusData.subsystems = systemStatusData.subsystems.map((subsystem) => ({
-    ...subsystem,
-    status: "no-data",
-    heartbeat: "—",
-    detailValue: "—",
-  }));
+  systemStatusData.subsystems = systemStatusData.subsystems.map(
+    (subsystem) => ({
+      ...subsystem,
+      status: "no-data",
+      heartbeat: "—",
+      detailValue: "—",
+    }),
+  );
   systemStatusData.metrics = {
     averageLatency: "—",
     uptime: "—",
   };
 }
 
-function handleSystemStatusLoadError(error) {
-  markLiveSystemStatusUnavailable();
-
-  setSystemStatusFeedback(
-    "error",
-    "Could not load system status. Check the backend connection and try again.",
-  );
-
-  renderAll();
-  console.error("Could not initialize System Status.", error);
-}
 if (typeof window !== "undefined") {
-  if (!window.aegironRobotApi) {
-    setSystemStatusFeedback("error", "Robot API could not be loaded.");
-  } else {
-    const api = window.aegironRobotApi;
-
-    void refreshSystemStatus(api, { showLoading: true }).catch(
-      handleSystemStatusLoadError,
+  if (
+    !window.aegironRobotApi ||
+    !window.aegironRobotData ||
+    !window.aegironSystemStatusData
+  ) {
+    setSystemStatusFeedback(
+      "error",
+      "Robot data service could not be loaded.",
     );
+  } else {
+    const data = window.aegironRobotData;
+    const statusData = window.aegironSystemStatusData;
+
+    data.subscribe(receiveSystemStatusSnapshot);
+    receiveSystemStatusSnapshot(data.getSnapshot());
+
+    statusData.subscribe(receiveSharedSystemStatus);
+    receiveSharedSystemStatus(statusData.getSnapshot());
+
+    statusData.start();
 
     window.setInterval(() => {
-      void refreshSystemStatus(api, { showLoading: false }).catch(
-        handleSystemStatusLoadError,
-      );
-    }, SYSTEM_STATUS_REFRESH_INTERVAL_MS);
+      const snapshot = data.getSnapshot();
+
+      if (
+        latestSystemStatusResponse &&
+        !systemStatusRequestFailed &&
+        latestSystemStatusResponse.robot?.id === snapshot.robot?.id
+      ) {
+        applySystemStatusResponse(
+          latestSystemStatusResponse,
+          snapshot,
+        );
+      } else {
+        updateSystemStatusDistances(snapshot);
+      }
+
+      renderAll();
+    }, 1000);
   }
 }

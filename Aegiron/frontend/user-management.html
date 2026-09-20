@@ -23,6 +23,10 @@
     <script src="assets/js/components/component-loader.js" defer></script>
     <script src="assets/js/components/live-datetime.js" defer></script>
     <script src="assets/js/pages/user-management.js" defer></script>
+    <script src="assets/js/api/robot-api.js" defer></script>
+    <script src="assets/js/shared/reading-utils.js" defer></script>
+    <script src="assets/js/data/robot-data.js" defer></script>
+    <script src="assets/js/components/system-meta.js" defer></script>
   </head>
 
   <body
@@ -54,7 +58,10 @@
           ></div>
         </header>
 
-        <section class="panel user-management-panel" aria-label="System Users List">
+        <section
+          class="panel user-management-panel"
+          aria-label="System Users List"
+        >
           <header class="user-management-header">
             <h2 class="user-management-title">System Users</h2>
             <div class="user-management-header-actions">
@@ -64,7 +71,9 @@
                 id="open-create-user-button"
                 type="button"
               >
-                <span class="create-user-button-icon" aria-hidden="true">+</span>
+                <span class="create-user-button-icon" aria-hidden="true"
+                  >+</span
+                >
                 <span>Create User</span>
               </button>
             </div>
@@ -111,7 +120,10 @@
           aria-hidden="true"
           hidden
         >
-          <div class="create-user-modal-backdrop" data-create-user-dismiss></div>
+          <div
+            class="create-user-modal-backdrop"
+            data-create-user-dismiss
+          ></div>
 
           <div
             class="create-user-dialog"
@@ -122,7 +134,10 @@
           >
             <header class="create-user-dialog-header">
               <div>
-                <h2 class="create-user-dialog-title" id="create-user-dialog-title">
+                <h2
+                  class="create-user-dialog-title"
+                  id="create-user-dialog-title"
+                >
                   Create User
                 </h2>
                 <p class="create-user-dialog-subtitle">
@@ -169,7 +184,10 @@
                   </div>
 
                   <div class="create-user-field">
-                    <label class="create-user-label" for="create-user-display-name">
+                    <label
+                      class="create-user-label"
+                      for="create-user-display-name"
+                    >
                       Display Name
                     </label>
                     <input
@@ -228,7 +246,9 @@
               hidden
             >
               <div class="create-user-success-heading">
-                <span class="create-user-success-icon" aria-hidden="true">✓</span>
+                <span class="create-user-success-icon" aria-hidden="true"
+                  >✓</span
+                >
                 <div>
                   <p class="create-user-success-label">Success</p>
                   <h3>User Created Successfully</h3>
@@ -256,7 +276,9 @@
                 This password must be changed on first login.
               </p>
 
-              <footer class="create-user-dialog-actions create-user-success-actions">
+              <footer
+                class="create-user-dialog-actions create-user-success-actions"
+              >
                 <button
                   class="create-user-secondary-button"
                   type="button"
@@ -346,7 +368,9 @@
                 This password must be changed on first login.
               </p>
 
-              <footer class="create-user-dialog-actions create-user-success-actions">
+              <footer
+                class="create-user-dialog-actions create-user-success-actions"
+              >
                 <button
                   class="create-user-secondary-button"
                   type="button"

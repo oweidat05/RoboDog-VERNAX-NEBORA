@@ -243,7 +243,7 @@ function formatTelemetrySample(sample) {
   altitudeM: decimalToNumber(sample.altitudeM),
   satelliteCount: sample.gpsSatelliteCount,
 },
-ultrasonic: {
+distanceSensors: {
   frontCm: decimalToNumber(sample.ultrasonicFrontCm),
   leftCm: decimalToNumber(sample.ultrasonicLeftCm),
   rightCm: decimalToNumber(sample.ultrasonicRightCm),
@@ -478,6 +478,35 @@ if (
   error.status = 400;
   throw error;
 }
+const { source, messageId } = payload;
+
+const allowedSources = ["esp32", "slam-laptop", "ai-worker"];
+
+if (typeof source !== "string" || !allowedSources.includes(source)) {
+  const error = new Error("Invalid telemetry source.");
+  error.status = 400;
+  throw error;
+}
+
+if (
+  typeof messageId !== "string" ||
+  !/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/.test(messageId)
+) {
+  const error = new Error("Invalid telemetry message ID.");
+  error.status = 400;
+  throw error;
+}
+const data = payload.data;
+
+if (
+  data === null ||
+  typeof data !== "object" ||
+  Array.isArray(data)
+) {
+  const error = new Error("Telemetry data must be an object.");
+  error.status = 400;
+  throw error;
+}
 const observedAt = parseRfc3339Timestamp(
   payload.observedAt,
   "observedAt",
@@ -492,44 +521,44 @@ if (
   error.status = 400;
   throw error;
 }
-const ultrasonic = parseOptionalObject(
-  payload.ultrasonic,
-  "ultrasonic",
+const distanceSensors = parseOptionalObject(
+  data.distanceSensors,
+  "data.distanceSensors",
 );
 const ultrasonicFrontCm = parseOptionalDecimal(
-  ultrasonic.frontCm,
-  "ultrasonic.frontCm",
+  distanceSensors.frontCm,
+  "data.distanceSensors.frontCm",
   2,
   0,
   MAX_ULTRASONIC_DISTANCE_CM,
 );
 
 const ultrasonicLeftCm = parseOptionalDecimal(
-  ultrasonic.leftCm,
-  "ultrasonic.leftCm",
+  distanceSensors.leftCm,
+  "data.distanceSensors.leftCm",
   2,
   0,
   MAX_ULTRASONIC_DISTANCE_CM,
 );
 
 const ultrasonicRightCm = parseOptionalDecimal(
-  ultrasonic.rightCm,
-  "ultrasonic.rightCm",
+  distanceSensors.rightCm,
+  "data.distanceSensors.rightCm",
   2,
   0,
   MAX_ULTRASONIC_DISTANCE_CM,
 );
 
 const ultrasonicRearCm = parseOptionalDecimal(
-  ultrasonic.rearCm,
-  "ultrasonic.rearCm",
+  distanceSensors.rearCm,
+  "data.distanceSensors.rearCm",
   2,
   0,
   MAX_ULTRASONIC_DISTANCE_CM,
 );
 const robotBattery = parseOptionalObject(
-  payload.robotBattery,
-  "robotBattery",
+  data.robotBattery,
+  "data.robotBattery",
 );
 
 const robotBatteryPct = parseOptionalDecimal(
@@ -548,8 +577,8 @@ const robotBatteryVoltageV = parseOptionalDecimal(
   MAX_BATTERY_VOLTAGE_V,
 );
 const controllerBattery = parseOptionalObject(
-  payload.controllerBattery,
-  "controllerBattery",
+  	data.controllerBattery,
+  "data.controllerBattery",
 );
 
 const controllerBatteryPct = parseOptionalDecimal(
@@ -568,8 +597,8 @@ const controllerBatteryVoltageV = parseOptionalDecimal(
   MAX_BATTERY_VOLTAGE_V,
 );
 const orientation = parseOptionalObject(
-  payload.orientation,
-  "orientation",
+  data.orientation,
+  "data.orientation",
 );
 
 const rollDeg = parseOptionalDecimal(
@@ -596,8 +625,8 @@ const yawDeg = parseOptionalDecimal(
   MAX_ORIENTATION_DEG,
 );
 const communication = parseOptionalObject(
-  payload.communication,
-  "communication",
+  data.communication,
+  "data.communication",
 );
 
 const communicationQualityPct = parseOptionalDecimal(
@@ -609,8 +638,8 @@ const communicationQualityPct = parseOptionalDecimal(
 );
 
 const ai = parseOptionalObject(
-  payload.ai,
-  "ai",
+  	data.ai,
+  "data.ai",
 );
 
 const aiInferenceLoadPct = parseOptionalDecimal(
@@ -621,8 +650,8 @@ const aiInferenceLoadPct = parseOptionalDecimal(
   100,
 );
 const gps = parseOptionalObject(
-  payload.gps,
-  "gps",
+  data.gps,
+  "data.gps",
 );
 
 const latitude = parseOptionalDecimal(
@@ -699,6 +728,8 @@ return prisma.$transaction(async (transaction) => {
 const robot = await lockRobotTelemetry(transaction, robotId);
 const telemetryData = {
   robotId: robot.id,
+  source,
+  messageId,
   observedAt,
   robotBatteryPct,
   robotBatteryVoltageV,
@@ -727,9 +758,10 @@ const creationResult =
 const savedTelemetrySample =
   await transaction.telemetrySample.findUnique({
     where: {
-      robotId_observedAt: {
+       robotId_source_messageId: {
         robotId: robot.id,
-        observedAt,
+        source,
+        messageId,
       },
     },
   });
@@ -750,7 +782,7 @@ if (
   )
 ) {
   const error = new Error(
-    "A telemetry sample already exists at observedAt with different measurements.",
+    "A telemetry message already exists with this source and messageId but different content.",
   );
   error.status = 409;
   throw error;

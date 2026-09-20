@@ -8,6 +8,24 @@ const pageSource = readFileSync(
   join(__dirname, "../assets/js/pages/system-status.js"),
   "utf8",
 );
+const readingUtilsSource = readFileSync(
+  join(__dirname, "../assets/js/shared/reading-utils.js"),
+  "utf8",
+);
+function setSharedSnapshot(context, overrides = {}) {
+  const snapshot = {
+    robots: [],
+    robot: { id: "robot-1", code: "AEGIRON-01" },
+    telemetry: null,
+    freshness: null,
+    error: null,
+    isLoading: false,
+    hasLoaded: true,
+    ...overrides,
+  };
+  context.window.aegironRobotData = { getSnapshot: () => snapshot };
+  return snapshot;
+}
 
 function createDocumentStub() {
   const elements = new Map();
@@ -38,10 +56,86 @@ function createDocumentStub() {
   };
 }
 
+test("distanceSensors selects the nearest fresh reading and hides unavailable readings", () => {
+  const { document } = createDocumentStub();
+  const context = vm.createContext({ document });
+  context.window ??= {};
+
+  vm.runInContext(readingUtilsSource, context);
+  vm.runInContext(pageSource, context);
+  const timestamp = new Date().toISOString();
+
+  context.freshness = {
+    staleAfterMs: 60_000,
+  };
+  context.telemetry = {
+    distanceSensors: { frontCm: 50, leftCm: 5, rightCm: 25, rearCm: null },
+    fieldMetadata: {
+      distanceSensors: {
+        frontCm: {
+          isStale: false,
+          observedAt: timestamp,
+          receivedAt: timestamp,
+        },
+        leftCm: {
+          isStale: true,
+          observedAt: timestamp,
+          receivedAt: timestamp,
+        },
+        rightCm: {
+          isStale: false,
+          observedAt: timestamp,
+          receivedAt: timestamp,
+        },
+        rearCm: null,
+      },
+    },
+  };
+  const detail = () =>
+    JSON.parse(
+      vm.runInContext(
+        'JSON.stringify(getSubsystemDetail({ code: "ultrasonic-sensors" }, telemetry, freshness))',
+        context,
+      ),
+    );
+  assert.deepEqual(detail(), { label: "Nearest", value: "25 cm (Right)" });
+
+  context.telemetry.distanceSensors.frontCm = 0;
+  assert.deepEqual(detail(), { label: "Nearest", value: "0 cm (Front)" });
+  const distanceMetadata = context.telemetry.fieldMetadata.distanceSensors;
+  const expiredTimestamp = new Date(Date.now() - 61_000).toISOString();
+
+  distanceMetadata.frontCm.observedAt = expiredTimestamp;
+
+  assert.deepEqual(detail(), {
+    label: "Nearest",
+    value: "25 cm (Right)",
+  });
+
+  distanceMetadata.rightCm.observedAt = expiredTimestamp;
+
+  assert.deepEqual(detail(), {
+    label: "Nearest",
+    value: "—",
+  });
+
+  distanceMetadata.frontCm.observedAt = timestamp;
+  distanceMetadata.rightCm.observedAt = timestamp;
+  context.telemetry.fieldMetadata.distanceSensors.frontCm.isStale = true;
+  context.telemetry.fieldMetadata.distanceSensors.rightCm.isStale = true;
+  assert.deepEqual(detail(), { label: "Nearest", value: "—" });
+
+  context.telemetry.fieldMetadata = {};
+  assert.deepEqual(detail(), { label: "Nearest", value: "—" });
+});
+
 test("system status renders backend text as text instead of HTML", () => {
   const { document, elements } = createDocumentStub();
   const context = vm.createContext({ document });
 
+  context.window ??= {};
+
+  vm.runInContext(readingUtilsSource, context);
   vm.runInContext(pageSource, context);
 
   context.apiResponse = {
@@ -93,10 +187,7 @@ test("system status renders backend text as text instead of HTML", () => {
     state.subsystems[0].name,
     "&lt;img src=x onerror=&quot;alert(2)&quot;&gt;",
   );
-  assert.equal(
-    state.events[0].title,
-    "&lt;script&gt;alert(5)&lt;/script&gt;",
-  );
+  assert.equal(state.events[0].title, "&lt;script&gt;alert(5)&lt;/script&gt;");
 
   const renderedHtml = [...elements.values()]
     .map((element) => element.innerHTML)
@@ -104,16 +195,16 @@ test("system status renders backend text as text instead of HTML", () => {
 
   assert.doesNotMatch(renderedHtml, /<script>alert\(5\)<\/script>/);
   assert.doesNotMatch(renderedHtml, /<svg onload="alert\(3\)">/);
-  assert.doesNotMatch(
-    renderedHtml,
-    /data-subsystem-id="x" autofocus/,
-  );
+  assert.doesNotMatch(renderedHtml, /data-subsystem-id="x" autofocus/);
 });
 
 test("subsystem accent styling uses the stable subsystem code", () => {
   const { document, elements } = createDocumentStub();
   const context = vm.createContext({ document });
 
+  context.window ??= {};
+
+  vm.runInContext(readingUtilsSource, context);
   vm.runInContext(pageSource, context);
 
   context.apiResponse = {
@@ -151,6 +242,9 @@ test("stale or missing subsystem health never displays old latency or uptime", (
   const { document } = createDocumentStub();
   const context = vm.createContext({ document });
 
+  context.window ??= {};
+
+  vm.runInContext(readingUtilsSource, context);
   vm.runInContext(pageSource, context);
 
   context.apiResponse = {
@@ -187,6 +281,9 @@ test("missing heartbeat response clears previously displayed history", () => {
   const { document } = createDocumentStub();
   const context = vm.createContext({ document });
 
+  context.window ??= {};
+
+  vm.runInContext(readingUtilsSource, context);
   vm.runInContext(pageSource, context);
 
   context.apiResponse = {
@@ -236,11 +333,15 @@ test("a current fault without a matching recent event stays explicit", () => {
   const { document } = createDocumentStub();
   const context = vm.createContext({ document });
 
-  vm.runInContext(pageSource, context);
+  context.window ??= {};
 
+  vm.runInContext(readingUtilsSource, context);
+  vm.runInContext(pageSource, context);
+  const timestamp = new Date().toISOString();
   context.apiResponse = {
     freshness: {
-      evaluatedAt: "2026-09-13T12:00:00.000Z",
+      evaluatedAt: timestamp,
+      staleAfterMs: 60_000,
     },
     subsystems: [
       {
@@ -249,6 +350,10 @@ test("a current fault without a matching recent event stays explicit", () => {
         name: "Ultrasonic Sensors",
         description: "Obstacle sensing",
         status: "degraded",
+        isStale: false,
+        checkedAt: timestamp,
+        receivedAt: timestamp,
+        lastHeartbeatAt: timestamp,
       },
     ],
     events: [
@@ -283,12 +388,19 @@ test("a refresh error invalidates live health while preserving labeled history",
     document,
   });
 
+  context.window ??= {};
+
+  vm.runInContext(readingUtilsSource, context);
   vm.runInContext(pageSource, context);
 
   context.oldHeartbeatAt = new Date(Date.now() - 125_000).toISOString();
+  const timestamp = new Date().toISOString();
+  const shared = setSharedSnapshot(context);
   context.apiResponse = {
+    robot: shared.robot,
     freshness: {
-      evaluatedAt: context.oldHeartbeatAt,
+      evaluatedAt: timestamp,
+      staleAfterMs: 60_000,
     },
     subsystems: [
       {
@@ -298,7 +410,9 @@ test("a refresh error invalidates live health while preserving labeled history",
         description: "API services",
         status: "online",
         isStale: false,
-        lastHeartbeatAt: context.oldHeartbeatAt,
+        checkedAt: timestamp,
+        receivedAt: timestamp,
+        lastHeartbeatAt: timestamp,
         latencyMs: 12,
         uptimeSeconds: 3600,
       },
@@ -317,9 +431,12 @@ test("a refresh error invalidates live health while preserving labeled history",
   };
 
   vm.runInContext(
-    "applySystemStatusResponse(apiResponse); applyHeartbeatHistory(heartbeatResponse); handleSystemStatusLoadError(new Error('offline'));",
+    "applySystemStatusResponse(apiResponse); applyHeartbeatHistory(heartbeatResponse);",
     context,
   );
+  assert.equal(vm.runInContext("systemStatusData.subsystems[0].status", context), "online");
+  context.statusSnapshot = { robot: shared.robot, response: null, error: "offline" };
+  vm.runInContext("receiveSharedSystemStatus(statusSnapshot)", context);
 
   const updatedHtml = elements.get("[data-heartbeat-updated]").innerHTML;
   const feedback = elements.get("[data-system-status-feedback]");
@@ -349,8 +466,12 @@ test("partial refresh failures remain visible without discarding valid status", 
   const { document, elements } = createDocumentStub();
   const context = vm.createContext({ document });
 
+  context.window ??= {};
+
+  vm.runInContext(readingUtilsSource, context);
   vm.runInContext(pageSource, context);
 
+  const shared = setSharedSnapshot(context, { error: "telemetry unavailable" });
   context.partialApi = {
     async getRobots() {
       return [
@@ -362,6 +483,7 @@ test("partial refresh failures remain visible without discarding valid status", 
       ];
     },
     async getRobotSystemStatus() {
+      const timestamp = new Date().toISOString();
       return {
         robot: {
           id: "robot-1",
@@ -369,7 +491,8 @@ test("partial refresh failures remain visible without discarding valid status", 
           name: "Robot",
         },
         freshness: {
-          evaluatedAt: "2026-09-13T12:00:00.000Z",
+          evaluatedAt: timestamp,
+          staleAfterMs: 60_000,
         },
         subsystems: [
           {
@@ -379,6 +502,9 @@ test("partial refresh failures remain visible without discarding valid status", 
             description: "API services",
             status: "online",
             isStale: false,
+            checkedAt: timestamp,
+            receivedAt: timestamp,
+            lastHeartbeatAt: timestamp,
           },
         ],
         events: [],
@@ -392,7 +518,15 @@ test("partial refresh failures remain visible without discarding valid status", 
     },
   };
 
-  await vm.runInContext("initializeSystemStatus(partialApi)", context);
+  context.statusSnapshot = {
+    robot: shared.robot,
+    response: await context.partialApi.getRobotSystemStatus(),
+    error: null,
+  };
+
+  vm.runInContext("receiveSharedSystemStatus(statusSnapshot)", context);
+
+  await vm.runInContext("loadHeartbeatHistory(partialApi)", context);
 
   const feedback = elements.get("[data-system-status-feedback]");
   const state = JSON.parse(
@@ -417,9 +551,17 @@ test("partial refresh failures remain visible without discarding valid status", 
       },
     ],
   });
-  context.partialApi.getLatestRobotTelemetry = async () => ({ telemetry: null });
+  shared.error = null;
 
-  await vm.runInContext("initializeSystemStatus(partialApi)", context);
+  context.statusSnapshot = {
+    robot: shared.robot,
+    response: await context.partialApi.getRobotSystemStatus(),
+    error: null,
+  };
+
+  vm.runInContext("receiveSharedSystemStatus(statusSnapshot)", context);
+
+  await vm.runInContext("loadHeartbeatHistory(partialApi)", context);
 
   assert.equal(feedback.hidden, true);
   assert.equal(feedback.textContent, "");
@@ -429,10 +571,13 @@ test("partial refresh failures remain visible without discarding valid status", 
   );
 });
 
-test("an authentication redirect cannot leave previous live health visible", async () => {
+test("authentication failure from the shared manager clears previous live health", async () => {
   const { document, elements } = createDocumentStub();
   const context = vm.createContext({ document });
 
+  context.window ??= {};
+
+  vm.runInContext(readingUtilsSource, context);
   vm.runInContext(pageSource, context);
 
   context.previousSubsystem = {
@@ -447,19 +592,13 @@ test("an authentication redirect cannot leave previous live health visible", asy
     lastFault: "—",
     heartbeatStates: Array(30).fill("online"),
   };
-  context.redirectingApi = {
-    async getRobots() {
-      return [{ id: "robot-1", code: "AEGIRON-01", name: "Robot" }];
-    },
-    async getRobotSystemStatus() {
-      return null;
-    },
-    async getRobotHeartbeatHistory() {
-      return null;
-    },
-    async getLatestRobotTelemetry() {
-      return null;
-    },
+  setSharedSnapshot(context);
+  context.statusSnapshot = {
+    robot: context.window.aegironRobotData.getSnapshot().robot,
+    response: null,
+    error: "Authentication required.",
+    isLoading: false,
+    hasLoaded: true,
   };
 
   vm.runInContext(
@@ -467,7 +606,7 @@ test("an authentication redirect cannot leave previous live health visible", asy
     context,
   );
 
-  await vm.runInContext("initializeSystemStatus(redirectingApi)", context);
+  vm.runInContext("receiveSharedSystemStatus(statusSnapshot)", context);
 
   const state = JSON.parse(
     vm.runInContext("JSON.stringify(systemStatusData)", context),
@@ -487,6 +626,9 @@ test("an empty robot list clears previously displayed robot data", async () => {
   const { document } = createDocumentStub();
   const context = vm.createContext({ document });
 
+  context.window ??= {};
+
+  vm.runInContext(readingUtilsSource, context);
   vm.runInContext(pageSource, context);
 
   context.apiResponse = {
@@ -532,18 +674,17 @@ test("an empty robot list clears previously displayed robot data", async () => {
       },
     ],
   };
-  context.emptyApi = {
-    async getRobots() {
-      return [];
-    },
-  };
+  setSharedSnapshot(context, { robot: null });
 
   vm.runInContext(
     "applySystemStatusResponse(apiResponse); applyHeartbeatHistory(heartbeatResponse);",
     context,
   );
 
-  await vm.runInContext("initializeSystemStatus(emptyApi)", context);
+  vm.runInContext(
+    "receiveSystemStatusSnapshot(window.aegironRobotData.getSnapshot())",
+    context,
+  );
 
   const state = JSON.parse(
     vm.runInContext("JSON.stringify(systemStatusData)", context),
@@ -563,54 +704,92 @@ test("an empty robot list clears previously displayed robot data", async () => {
   assert.deepEqual(labels, Array(7).fill("—"));
 });
 
-test("polling skips overlapping refreshes and resumes after completion", async () => {
+test("heartbeat requests coalesce without fetching current health or telemetry", async () => {
   const { document } = createDocumentStub();
-  let getRobotsCallCount = 0;
-  let intervalCallback;
-  let intervalDelay;
-  let releaseFirstRequest;
-
-  const firstRequest = new Promise((resolve) => {
-    releaseFirstRequest = resolve;
+  let calls = 0,
+    release;
+  const result = {
+    windowStart: "2026-09-20T12:00:00.000Z",
+    windowEnd: "2026-09-20T12:30:00.000Z",
+    subsystems: [],
+  };
+  const pending = new Promise((resolve) => {
+    release = resolve;
   });
-
   const api = {
     getRobots() {
-      getRobotsCallCount += 1;
-
-      return getRobotsCallCount === 1
-        ? firstRequest
-        : Promise.resolve([]);
+      throw Error("duplicate robot request");
+    },
+    getLatestRobotTelemetry() {
+      throw Error("duplicate latest request");
+    },
+    getRobotSystemStatus() {
+      throw Error("duplicate health request");
+    },
+    getRobotHeartbeatHistory() {
+      calls++;
+      return calls === 1 ? pending : Promise.resolve(result);
     },
   };
-
-  const window = {
-    aegironRobotApi: api,
-    setInterval(callback, delay) {
-      intervalCallback = callback;
-      intervalDelay = delay;
-      return 1;
-    },
-  };
-
-  const context = vm.createContext({
-    console,
-    document,
-    window,
-  });
-
+  const context = vm.createContext({ document, window: {}, console });
+  vm.runInContext(readingUtilsSource, context);
   vm.runInContext(pageSource, context);
+  setSharedSnapshot(context);
+  context.api = api;
+  const first = vm.runInContext("refreshHeartbeatHistory(api)", context);
+  await Promise.resolve();
+  assert.equal(calls, 1);
+  await vm.runInContext("refreshHeartbeatHistory(api, true)", context);
+  assert.equal(calls, 1);
+  release(result);
+  await first;
+  assert.equal(calls, 2);
+});
 
-  assert.equal(intervalDelay, 10_000);
-  assert.equal(getRobotsCallCount, 1);
+test("late heartbeat response cannot replace the newly selected robot history", async () => {
+  const { document } = createDocumentStub();
+  let release;
+  const pending = new Promise((resolve) => {
+    release = resolve;
+  });
+  const context = vm.createContext({ document, window: {}, console });
+  vm.runInContext(readingUtilsSource, context);
+  vm.runInContext(pageSource, context);
+  const shared = setSharedSnapshot(context);
+  context.api = {
+    getRobotHeartbeatHistory: () => pending,
+  };
+  const request = vm.runInContext("loadHeartbeatHistory(api)", context);
+  shared.robot = { id: "robot-2", code: "AEGIRON-02" };
+  shared.isLoading = true;
+  context.snapshot = shared;
+  vm.runInContext("receiveSystemStatusSnapshot(snapshot)", context);
+  release({
+    windowStart: "2026-09-20T12:00:00.000Z",
+    windowEnd: "2026-09-20T12:30:00.000Z",
+    subsystems: [
+      {
+        code: "backend-server",
+        states: Array(30).fill("online"),
+      },
+    ],
+  });
+  await request;
+  assert.equal(
+    vm.runInContext("systemStatusData.robot.id", context),
+    "robot-2",
+  );
+  assert.equal(
+    vm.runInContext("systemStatusData.subsystems.length", context),
+    0,
+  );
+  assert.equal(
+    vm.runInContext("systemStatusData.heartbeatUpdatedAt", context),
+    null,
+  );
 
-  intervalCallback();
-  assert.equal(getRobotsCallCount, 1);
-
-  releaseFirstRequest([]);
-  await new Promise((resolve) => setImmediate(resolve));
-  await new Promise((resolve) => setImmediate(resolve));
-
-  intervalCallback();
-  assert.equal(getRobotsCallCount, 2);
+  assert.equal(
+    vm.runInContext("latestHeartbeatResponse", context),
+    null,
+  );
 });

@@ -44,8 +44,8 @@ test("zero measurements are present observations, including no satellites and em
   assert.equal(result.robotBattery.percentage, 0);
   assert.equal(result.gps.satelliteCount, 0);
   assert.equal(result.orientation.rollDeg, 0);
-  assert.equal(result.ultrasonic.frontCm, 0);
-  assert.equal(result.fieldMetadata.ultrasonic.frontCm.sampleId, 3);
+  assert.equal(result.distanceSensors.frontCm, 0);
+ assert.equal(result.fieldMetadata.distanceSensors.frontCm.sampleId, 3);
 });
 
 test("freshness expires at the threshold using the original observation time", () => {
@@ -80,7 +80,7 @@ test("history formats provenance without assigning present-day freshness or fill
 
 test("a bucket without measurement observations preserves the complete null response shape", () => {
   const result = formatTelemetryReadRow(row(null));
-  const groupNames = ["orientation", "robotBattery", "controllerBattery", "communication", "ai", "gps", "ultrasonic"];
+  const groupNames = ["orientation", "robotBattery", "controllerBattery", "communication", "ai", "gps", "distanceSensors"];
   assert.equal(groupNames.flatMap((group) => Object.values(result[group])).length, 17);
   assert.equal(groupNames.flatMap((group) => Object.values(result[group])).every((value) => value === null), true);
   assert.equal(groupNames.flatMap((group) => Object.values(result.fieldMetadata[group])).every((value) => value === null), true);

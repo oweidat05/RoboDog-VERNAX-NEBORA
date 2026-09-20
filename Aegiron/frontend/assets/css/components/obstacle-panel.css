@@ -15,11 +15,11 @@
 .obstacle-readings {
   min-height: 108px;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 .obstacle-reading {
-  --obstacle-state-color: #20d866;
+  --obstacle-state-color: #778ba3;
 
   min-width: 0;
   display: flex;
@@ -126,4 +126,10 @@
   font-size: 9px;
   font-style: normal;
   line-height: 1;
+}
+
+@media (max-width: 600px) {
+  .obstacle-readings {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }

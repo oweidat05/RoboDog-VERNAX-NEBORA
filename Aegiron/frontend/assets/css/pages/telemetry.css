@@ -354,6 +354,7 @@
     min-height: 204px;
 }
 .telemetry-chart-body {
+    position: relative;
     padding: 10px 12px;
     display: flex;
 flex-direction: column;
@@ -813,3 +814,41 @@ flex-direction: column;
         width: 100%;
     }
 }
+
+.telemetry-chart-body > [data-chart-message] {
+    position: absolute;
+    inset: 40px 12px auto;
+    margin: 0;
+    padding: 8px;
+    color: #a7b4c4;
+    background: #060f1b;
+    text-align: center;
+    font-size: 11px;
+    z-index: 1;
+}
+
+.telemetry-export-feedback {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+    font-size: 12px;
+    color: #a7b4c4;
+}
+
+.telemetry-export-feedback p:empty { display: none; }
+.telemetry-export-feedback a { text-decoration: none; }
+.telemetry-export-feedback:has(p:not(:empty)) { margin-bottom: 10px; }
+.telemetry-export-feedback .action-button {
+    min-height: 30px;
+    color: #d9f2ff;
+    background: #12334e;
+    border: 1px solid #286491;
+    white-space: nowrap;
+}
+.telemetry-export-feedback [data-state="error"] { color: #ff8a95; }
+.telemetry-export-feedback [hidden], .telemetry-chart-body [hidden] { display: none; }
+.telemetry-raw-pagination [data-table-page] { white-space: nowrap; font-size: 11px; }
+.telemetry-raw-panel [data-telemetry-table-body] td[colspan] { text-align: center; padding: 16px; }
+.telemetry-gps-map [data-gps-map-message] { padding: 12px; color: #a7b4c4; font-size: 11px; }

@@ -93,6 +93,11 @@ test("system status services use freshness and strict dates without a real datab
     assert.equal(result.subsystems[0].reportedStatus, "online");
     assert.equal(result.subsystems[0].isStale, true);
     assert.equal(result.subsystems[2].isStale, false);
+    assert.equal(result.subsystems[2].receivedAt, null);
+    assert.equal(result.subsystems[3].receivedAt.toISOString(), new Date(NOW - 60_000).toISOString());
+    subsystems[3].healthSamples[0].monitorRun.completedAt = null;
+    const pendingRunResult = await getRobotSystemStatus(robot.id);
+    assert.equal(pendingRunResult.subsystems[3].receivedAt.toISOString(), new Date(NOW - 70_000).toISOString());
     assert.deepEqual(result.freshness, {
       evaluatedAt: new Date(NOW).toISOString(), staleAfterMs: 60_000,
     });

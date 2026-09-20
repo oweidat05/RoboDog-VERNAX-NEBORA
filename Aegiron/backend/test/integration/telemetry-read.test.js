@@ -59,11 +59,11 @@ test("PostgreSQL: partial packets retain their own measurements and timestamps",
   assert.equal(result.gps.latitude, 31.953949);
   assert.equal(result.gps.longitude, 35.910635);
   assert.equal(result.gps.satelliteCount, 0);
-  assert.equal(result.ultrasonic.frontCm, 0);
+  assert.equal(result.distanceSensors.frontCm, 0);
   assert.equal(result.fieldMetadata.robotBattery.percentage.sampleId, 1);
   assert.equal(result.fieldMetadata.robotBattery.percentage.observedAt, records[0].observed_at);
   assert.equal(result.fieldMetadata.robotBattery.percentage.isStale, true);
-  assert.equal(result.fieldMetadata.ultrasonic.frontCm.isStale, false);
+  assert.equal(result.fieldMetadata.distanceSensors.frontCm.isStale, false);
   assert.equal(result.controllerBattery.percentage, null);
 });
 
@@ -88,7 +88,7 @@ test("PostgreSQL: history combines fields only within their bucket and respects 
   assert.equal(first.gps.latitude, 31.95);
   assert.equal(first.fieldMetadata.gps.latitude.sampleId, 2);
   assert.equal(first.fieldMetadata.robotBattery.percentage.sampleId, 3);
-  assert.equal(second.ultrasonic.frontCm, 0);
+  assert.equal(second.distanceSensors.frontCm, 0);
   assert.equal(second.robotBattery.percentage, null, "do not invent measurements in a later bucket");
   assert.equal("isStale" in first.fieldMetadata.gps.latitude, false);
 });

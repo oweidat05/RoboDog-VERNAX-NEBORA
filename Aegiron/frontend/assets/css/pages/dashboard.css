@@ -322,3 +322,10 @@
     height: auto;
   }
 }
+.telemetry-imu-card [data-chart-message] {
+  margin: 6px 0;
+  color: var(--color-text-secondary);
+  font-size: 10px;
+  line-height: 1.4;
+  text-align: center;
+}

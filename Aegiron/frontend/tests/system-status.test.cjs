@@ -3,7 +3,10 @@ const { readFileSync } = require("node:fs");
 const { join } = require("node:path");
 const { test } = require("node:test");
 const vm = require("node:vm");
-
+const readingUtilsSource = readFileSync(
+  join(__dirname, "../assets/js/shared/reading-utils.js"),
+  "utf8",
+);
 const pageSource = readFileSync(
   join(__dirname, "../assets/js/pages/system-status.js"),
   "utf8",
@@ -14,15 +17,20 @@ const pageSource = readFileSync(
 function loadPage(subsystems) {
   const elements = new Map();
   const context = vm.createContext({
+    window: {},
     document: {
       querySelector(selector) {
         if (!elements.has(selector)) {
-          elements.set(selector, { innerHTML: "" });
+          elements.set(selector, {
+  innerHTML: "",
+  dataset: {},
+});
         }
         return elements.get(selector);
       },
     },
   });
+  vm.runInContext(readingUtilsSource, context);
   vm.runInContext(pageSource, context);
 
   if (subsystems !== undefined) {

@@ -277,6 +277,8 @@ model AuditLog {
 model TelemetrySample {
   id                        Int      @id @default(autoincrement())
   robotId                   String   @map("robot_id") @db.Uuid
+  source    String @db.VarChar(50)
+messageId String @map("message_id") @db.VarChar(128)
   observedAt                DateTime @map("observed_at") @db.Timestamptz(3)
   receivedAt                DateTime @default(now()) @map("received_at") @db.Timestamptz(3)
   robotBatteryPct           Decimal? @map("robot_battery_pct") @db.Decimal(5, 2)
@@ -299,7 +301,8 @@ model TelemetrySample {
 
   robot Robot @relation(fields: [robotId], references: [id], onDelete: Restrict)
 
-  @@unique([robotId, observedAt])
+ @@unique([robotId, source, messageId])
+@@index([robotId, observedAt])
   @@index([receivedAt])
   @@map("telemetry_samples")
 }

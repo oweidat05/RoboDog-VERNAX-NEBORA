@@ -38,7 +38,7 @@
 }
 
 .battery-indicator__value {
-    width: 28px;
+    min-width: 44px;
 
     text-align: right;
 }

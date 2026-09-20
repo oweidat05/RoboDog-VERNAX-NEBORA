@@ -179,10 +179,89 @@
 
     return data;
   }
+  async function getRobotTelemetryHistory(robotId, range = "1h", rate = "1") {
+    const encodedRobotId = encodeRobotId(robotId);
+    const query = new URLSearchParams({ range, rate });
+
+    const data = await getJson(
+      `/robots/${encodedRobotId}/telemetry/history?${query}`,
+    );
+
+    if (data === null) {
+      return null;
+    }
+
+    if (
+      !Array.isArray(data.samples) ||
+      typeof data.windowStart !== "string" ||
+      typeof data.windowEnd !== "string" ||
+      !Number.isFinite(data.effectiveBucketSeconds) ||
+      data.effectiveBucketSeconds <= 0
+    ) {
+      throw createInvalidResponseError(
+        "The backend returned an invalid telemetry history response.",
+        "INVALID_TELEMETRY_HISTORY_RESPONSE",
+      );
+    }
+
+    return data;
+  }
+  async function getRobotTelemetrySamples(
+    robotId,
+    range = "1h",
+    page = 1,
+    pageSize = 50,
+    snapshot = null,
+  ) {
+    const encodedRobotId = encodeRobotId(robotId);
+
+    const query = new URLSearchParams({
+      range,
+      page: String(page),
+      pageSize: String(pageSize),
+    });
+
+    if (snapshot !== null) {
+      query.set("snapshot", snapshot);
+    }
+
+    const data = await getJson(
+      `/robots/${encodedRobotId}/telemetry/samples?${query}`,
+    );
+
+    if (data === null) {
+      return null;
+    }
+
+    if (
+      !Array.isArray(data.samples) ||
+      !Number.isInteger(data.page) ||
+      data.page < 1 ||
+      !Number.isInteger(data.pageSize) ||
+      data.pageSize < 1 ||
+      !Number.isInteger(data.totalCount) ||
+      data.totalCount < 0 ||
+      !Number.isInteger(data.totalPages) ||
+      data.totalPages < 0 ||
+      typeof data.snapshot !== "string" ||
+      data.snapshot.length === 0 ||
+      typeof data.windowStart !== "string" ||
+      typeof data.windowEnd !== "string"
+    ) {
+      throw createInvalidResponseError(
+        "The backend returned an invalid telemetry samples response.",
+        "INVALID_TELEMETRY_SAMPLES_RESPONSE",
+      );
+    }
+
+    return data;
+  }
   global.aegironRobotApi = Object.freeze({
     getRobots,
     getRobotSystemStatus,
     getRobotHeartbeatHistory,
     getLatestRobotTelemetry,
+    getRobotTelemetryHistory,
+    getRobotTelemetrySamples,
   });
 })(window);

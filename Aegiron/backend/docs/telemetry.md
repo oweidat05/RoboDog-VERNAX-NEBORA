@@ -1,10 +1,57 @@
-# Telemetry reads and stable pagination
+# Telemetry messages, reads and stable pagination
+
+## Incoming message envelope
+
+`POST /api/robots/:robotId/telemetry/samples` accepts this envelope:
+
+```json
+{
+  "source": "esp32",
+  "messageId": "esp32-boot7-104",
+  "observedAt": "2026-09-15T12:00:00.000Z",
+  "data": {
+    "distanceSensors": {
+      "frontCm": 72.5,
+      "leftCm": 114,
+      "rightCm": 96,
+      "rearCm": null
+    },
+    "robotBattery": { "percentage": 83.5, "voltageV": 12.41 },
+    "controllerBattery": { "percentage": 74, "voltageV": 4.06 },
+    "orientation": { "rollDeg": 7.25, "pitchDeg": -3.5, "yawDeg": 142 }
+  }
+}
+```
+
+Replace the example timestamp with the actual measurement time. `receivedAt` is
+assigned by the server. Allowed source labels are `esp32`, `slam-laptop`, and
+`ai-worker`; the label is not proof of the sender's identity. `legacy` is reserved
+for pre-migration records and is rejected for incoming messages.
+
+`messageId` is 1–128 ASCII letters, digits, underscores or hyphens, starting with
+a letter or digit. Producers must keep it unchanged for a retry and use a new ID
+for a new message, including after a reboot (for example, include a boot ID).
+`data` must contain at least one non-null recognized measurement. Optional groups
+are `distanceSensors`, `robotBattery`, `controllerBattery`, `orientation`,
+`communication`, `ai`, and `gps`. Latitude and longitude must be supplied together.
+
+The ESP32 collects readings from its attached sensors. Four VL53L0X sensors supply
+front/left/right/rear distances in **centimeters**; convert producer units before
+sending. Missing or failed measurements use null, not a fabricated zero.
+The public distance group is `distanceSensors`, including in responses and
+`fieldMetadata`. Internal `ultrasonic*` fields, SQL columns and the
+`ultrasonic-sensors` subsystem code remain unchanged. The old request envelope
+with measurement groups at the top level is no longer accepted.
+
+The message-identity migration and Prisma Client generation must be completed
+before running ingestion against PostgreSQL with this service version. The
+migration preserves existing rows with source `legacy` and message ID `legacy-<id>`.
 
 ## Latest values from partial messages
 
 `GET /api/robots/:robotId/telemetry/latest` returns the latest non-null observation
 for each measurement independently. A GPS-only message does not erase an earlier
-battery, orientation, communication or ultrasonic reading from this response.
+battery, orientation, communication or distance reading from this response.
 
 Existing numeric paths remain, such as `telemetry.robotBattery.percentage` and
 `telemetry.gps.latitude`. Zero is a real measurement. A field never observed is null.
@@ -95,9 +142,12 @@ ascending, non-cycling ID sequence with CACHE 1. Future importers must use the s
 gate; direct inserts, deletes, updates, or sequence reconfiguration require reviewing
 pagination guarantees. There is no telemetry deletion/update endpoint in this change.
 
-Ingestion uniqueness remains `(robotId, observedAt)`: an identical retry returns the
-original record, while differing measurements at the same timestamp conflict with 409.
-The eventual multi-producer identity/message contract is a separate integration task.
+Ingestion uniqueness is `(robotId, source, messageId)`. Different sources can use
+the same timestamp and message ID, and one source can send different message IDs
+at the same timestamp. A new message returns 201. Retrying the same identity with
+the same observation time and equivalent parsed measurements returns 200 and the
+original record; decimal comparisons use the stored precision. Changing the time
+or measurements while reusing an identity returns 409 and preserves the original.
 
 ## Verification
 

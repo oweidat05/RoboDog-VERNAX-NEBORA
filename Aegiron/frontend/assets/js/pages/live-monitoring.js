@@ -64,3 +64,12 @@ const cameraFeedStatus =
     }
   );
 }
+(function connectLiveTelemetry() {
+  const data = window.aegironRobotData;
+  const render = () => window.aegironTelemetryWidgets.render(document, data.getSnapshot());
+  data.subscribe(render);
+  render();
+  data.start();
+  // Display expiry only; no additional network requests.
+  window.setInterval(render, 1000);
+})();

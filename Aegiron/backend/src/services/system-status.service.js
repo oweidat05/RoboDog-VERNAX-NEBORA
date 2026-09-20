@@ -59,40 +59,25 @@ function formatSystemStatusSnapshotResponse({
     robot,
     snapshot: {
       id: monitorRun.id,
-      status:
-        monitorRun.status.toLowerCase(),
+      status: monitorRun.status.toLowerCase(),
       checkedAt: checkedAt.toISOString(),
-      startedAt:
-        monitorRun.startedAt.toISOString(),
-      completedAt:
-        monitorRun.completedAt
-          ?.toISOString() ?? null,
+      startedAt: monitorRun.startedAt.toISOString(),
+      completedAt: monitorRun.completedAt?.toISOString() ?? null,
       healthSampleCount,
       eventCount,
     },
-    subsystems: subsystemStatuses.map(
-      (subsystemStatus) => {
-        return {
-          id: subsystemStatus.subsystemId,
-          code: subsystemStatus.code,
-          name: subsystemStatus.name,
-          status:
-            HEALTH_STATUS_MAP[
-              subsystemStatus.state
-            ],
-          checkedAt:
-            subsystemStatus.checkedAt
-              .toISOString(),
-          lastHeartbeatAt:
-            subsystemStatus.lastHeartbeatAt
-              ?.toISOString() ?? null,
-          latencyMs:
-            subsystemStatus.latencyMs,
-          uptimeSeconds:
-            subsystemStatus.uptimeSeconds,
-        };
-      },
-    ),
+    subsystems: subsystemStatuses.map((subsystemStatus) => {
+      return {
+        id: subsystemStatus.subsystemId,
+        code: subsystemStatus.code,
+        name: subsystemStatus.name,
+        status: HEALTH_STATUS_MAP[subsystemStatus.state],
+        checkedAt: subsystemStatus.checkedAt.toISOString(),
+        lastHeartbeatAt: subsystemStatus.lastHeartbeatAt?.toISOString() ?? null,
+        latencyMs: subsystemStatus.latencyMs,
+        uptimeSeconds: subsystemStatus.uptimeSeconds,
+      };
+    }),
     wasCreated,
   };
 }
@@ -174,6 +159,10 @@ export async function getRobotSystemStatus(robotId) {
       isCritical: subsystem.isCritical,
       ...evaluateSubsystemHealth(latestHealthSample, evaluatedAt.getTime()),
       checkedAt: latestHealthSample?.checkedAt ?? null,
+      receivedAt:
+        latestHealthSample?.monitorRun?.completedAt ??
+        latestHealthSample?.monitorRun?.startedAt ??
+        null,
       lastHeartbeatAt: latestHealthSample?.lastHeartbeatAt ?? null,
       latencyMs: latestHealthSample?.latencyMs ?? null,
       uptimeSeconds: latestHealthSample?.uptimeSeconds ?? null,
@@ -324,10 +313,7 @@ export async function getRobotHeartbeatHistory(robotId) {
     subsystems: heartbeatRows,
   };
 }
-export async function createRobotSystemStatusSnapshot(
-  robotId,
-  payload,
-) {
+export async function createRobotSystemStatusSnapshot(robotId, payload) {
   if (!isUuid(robotId)) {
     const error = new Error("Invalid robot ID.");
     error.status = 400;
@@ -442,316 +428,290 @@ export async function createRobotSystemStatusSnapshot(
   }
   return prisma.$transaction(
     async (snapshotTransaction) => {
-    await snapshotTransaction.$queryRaw`
+      await snapshotTransaction.$queryRaw`
       SELECT pg_advisory_xact_lock(
         71401,
         1
       )::text AS lock_result
     `;
       const robot = await snapshotTransaction.robot.findUnique({
-    where: {
-      id: robotId,
-    },
-    select: {
-      id: true,
-      code: true,
-      name: true,
-    },
-  });
-
-  if (!robot) {
-    const error = new Error("Robot not found.");
-    error.status = 404;
-    throw error;
-  }
-      const databaseSubsystems =
-        await snapshotTransaction.subsystem.findMany({
-    where: {
-      code: {
-        in: subsystemCodes,
-      },
-      isActive: true,
-      OR: [
-        {
-          robotId: robot.id,
+        where: {
+          id: robotId,
         },
-        {
-          robotId: null,
-        },
-      ],
-    },
-    select: {
-      id: true,
-      code: true,
-      name: true,
-      healthSamples: {
-        orderBy: {
-          checkedAt: "desc",
-        },
-        take: 1,
         select: {
-          state: true,
-          checkedAt: true,
+          id: true,
+          code: true,
+          name: true,
         },
-      },
-    },
-  });
-  if (databaseSubsystems.length !== subsystemCodes.length) {
-    const error = new Error("One or more subsystems are unknown or inactive.");
-    error.status = 400;
-    throw error;
-  }
-  const databaseSubsystemByCode = new Map(
-    databaseSubsystems.map((subsystem) => [subsystem.code, subsystem]),
-  );
-  const requestedSubsystemIds = databaseSubsystems.map(
-    (subsystem) => subsystem.id,
-  );
+      });
 
-  const existingHealthSamplesAtCheckedAt =
-    await snapshotTransaction.subsystemHealthSample.findMany({
-      where: {
-        subsystemId: {
-          in: requestedSubsystemIds,
-        },
-        checkedAt,
-      },
-      select: {
-        subsystemId: true,
-        monitorRunId: true,
-        state: true,
-        checkedAt: true,
-        lastHeartbeatAt: true,
-        latencyMs: true,
-        uptimeSeconds: true,
-      },
-    });
-  const existingHealthSampleBySubsystemId = new Map(
-    existingHealthSamplesAtCheckedAt.map((healthSample) => {
-      return [healthSample.subsystemId, healthSample];
-    }),
-  );
-  const preparedSubsystemStatuses = parsedSubsystemInputs.map(
-    (subsystemInput) => {
-      const databaseSubsystem = databaseSubsystemByCode.get(
-        subsystemInput.code,
-      );
-
-      const previousHealthSample = databaseSubsystem.healthSamples[0] ?? null;
-
-      return {
-        subsystemId: databaseSubsystem.id,
-        code: databaseSubsystem.code,
-        name: databaseSubsystem.name,
-        previousState: previousHealthSample?.state ?? null,
-        previousCheckedAt: previousHealthSample?.checkedAt ?? null,
-        state: subsystemInput.state,
-        checkedAt,
-        lastHeartbeatAt: subsystemInput.lastHeartbeatAt,
-        latencyMs: subsystemInput.latencyMs,
-        uptimeSeconds: subsystemInput.uptimeSeconds,
-      };
-    },
-  );
-  const hasExistingHealthSamples =
-  existingHealthSamplesAtCheckedAt.length > 0;
-
-if (
-  hasExistingHealthSamples &&
-  existingHealthSamplesAtCheckedAt.length !==
-    preparedSubsystemStatuses.length
-) {
-  const error = new Error(
-    "The snapshot partially overlaps existing data at checkedAt.",
-  );
-  error.status = 409;
-  throw error;
-}
-const hasConflictingExistingHealthSample =
-  hasExistingHealthSamples &&
-  preparedSubsystemStatuses.some(
-    (subsystemStatus) => {
-      const existingHealthSample =
-        existingHealthSampleBySubsystemId.get(
-          subsystemStatus.subsystemId,
-        );
-
-      if (!existingHealthSample) {
-        return true;
+      if (!robot) {
+        const error = new Error("Robot not found.");
+        error.status = 404;
+        throw error;
       }
-
-      return (
-        existingHealthSample.state !==
-          subsystemStatus.state ||
-        !areNullableDatesEqual(
-          existingHealthSample.lastHeartbeatAt,
-          subsystemStatus.lastHeartbeatAt,
-        ) ||
-        existingHealthSample.latencyMs !==
-          subsystemStatus.latencyMs ||
-        existingHealthSample.uptimeSeconds !==
-          subsystemStatus.uptimeSeconds
-      );
-    },
-  );
-
-if (hasConflictingExistingHealthSample) {
-  const error = new Error(
-    "A system-status snapshot already exists at checkedAt with different data.",
-  );
-  error.status = 409;
-  throw error;
-}
-const existingMonitorRunIds = new Set(
-  existingHealthSamplesAtCheckedAt.map(
-    (healthSample) =>
-      healthSample.monitorRunId,
-  ),
-);
-
-if (
-  hasExistingHealthSamples &&
-  existingMonitorRunIds.size !== 1
-) {
-  const error = new Error(
-    "Existing health samples do not belong to one monitor run.",
-  );
-  error.status = 409;
-  throw error;
-}
-
-const existingMonitorRunId =
-  hasExistingHealthSamples
-    ? existingHealthSamplesAtCheckedAt[0]
-        .monitorRunId
-    : null;
-    if (existingMonitorRunId !== null) {
-  const existingMonitorRun =
-    await snapshotTransaction.monitorRun.findUnique({
-      where: {
-        id: existingMonitorRunId,
-      },
-      select: {
-        id: true,
-        status: true,
-        startedAt: true,
-        completedAt: true,
-        _count: {
-          select: {
-            healthSamples: true,
-            events: true,
+      const databaseSubsystems = await snapshotTransaction.subsystem.findMany({
+        where: {
+          code: {
+            in: subsystemCodes,
+          },
+          isActive: true,
+          OR: [
+            {
+              robotId: robot.id,
+            },
+            {
+              robotId: null,
+            },
+          ],
+        },
+        select: {
+          id: true,
+          code: true,
+          name: true,
+          healthSamples: {
+            orderBy: {
+              checkedAt: "desc",
+            },
+            take: 1,
+            select: {
+              state: true,
+              checkedAt: true,
+            },
           },
         },
-      },
-    });
-
-  if (
-    !existingMonitorRun ||
-    existingMonitorRun.status !==
-      "COMPLETED" ||
-    existingMonitorRun.completedAt === null ||
-    existingMonitorRun._count
-      .healthSamples !==
-      preparedSubsystemStatuses.length
-  ) {
-    const error = new Error(
-      "The existing snapshot is incomplete or inconsistent.",
-    );
-    error.status = 409;
-    throw error;
-  }
-
-  return formatSystemStatusSnapshotResponse({
-    robot,
-    monitorRun: existingMonitorRun,
-    checkedAt,
-    subsystemStatuses:
-      preparedSubsystemStatuses,
-    healthSampleCount:
-      existingMonitorRun._count
-        .healthSamples,
-    eventCount:
-      existingMonitorRun._count.events,
-    wasCreated: false,
-  });
-}
-const staleSubsystemStatus =
-  preparedSubsystemStatuses.find(
-    (subsystemStatus) => {
-      return (
-        subsystemStatus.previousCheckedAt !==
-          null &&
-        checkedAt.getTime() <
-          subsystemStatus.previousCheckedAt
-            .getTime()
-      );
-    },
-  );
-
-if (staleSubsystemStatus) {
-  const error = new Error(
-    `Snapshot for ${staleSubsystemStatus.code} is older than its latest status.`,
-  );
-  error.status = 409;
-  throw error;
-}
-  const healthSampleRows =
-  preparedSubsystemStatuses
-    .map((subsystemStatus) => {
-      return {
-        subsystemId:
-          subsystemStatus.subsystemId,
-        state: subsystemStatus.state,
-        checkedAt:
-          subsystemStatus.checkedAt,
-        lastHeartbeatAt:
-          subsystemStatus.lastHeartbeatAt,
-        latencyMs:
-          subsystemStatus.latencyMs,
-        uptimeSeconds:
-          subsystemStatus.uptimeSeconds,
-      };
-    })
-    .sort((firstRow, secondRow) => {
-      return firstRow.subsystemId.localeCompare(
-        secondRow.subsystemId,
-      );
-    });
-  const eventSubsystemStatuses = preparedSubsystemStatuses.filter(
-    (subsystemStatus) => {
-      if (subsystemStatus.previousState === subsystemStatus.state) {
-        return false;
+      });
+      if (databaseSubsystems.length !== subsystemCodes.length) {
+        const error = new Error(
+          "One or more subsystems are unknown or inactive.",
+        );
+        error.status = 400;
+        throw error;
       }
+      const databaseSubsystemByCode = new Map(
+        databaseSubsystems.map((subsystem) => [subsystem.code, subsystem]),
+      );
+      const requestedSubsystemIds = databaseSubsystems.map(
+        (subsystem) => subsystem.id,
+      );
+
+      const existingHealthSamplesAtCheckedAt =
+        await snapshotTransaction.subsystemHealthSample.findMany({
+          where: {
+            subsystemId: {
+              in: requestedSubsystemIds,
+            },
+            checkedAt,
+          },
+          select: {
+            subsystemId: true,
+            monitorRunId: true,
+            state: true,
+            checkedAt: true,
+            lastHeartbeatAt: true,
+            latencyMs: true,
+            uptimeSeconds: true,
+          },
+        });
+      const existingHealthSampleBySubsystemId = new Map(
+        existingHealthSamplesAtCheckedAt.map((healthSample) => {
+          return [healthSample.subsystemId, healthSample];
+        }),
+      );
+      const preparedSubsystemStatuses = parsedSubsystemInputs.map(
+        (subsystemInput) => {
+          const databaseSubsystem = databaseSubsystemByCode.get(
+            subsystemInput.code,
+          );
+
+          const previousHealthSample =
+            databaseSubsystem.healthSamples[0] ?? null;
+
+          return {
+            subsystemId: databaseSubsystem.id,
+            code: databaseSubsystem.code,
+            name: databaseSubsystem.name,
+            previousState: previousHealthSample?.state ?? null,
+            previousCheckedAt: previousHealthSample?.checkedAt ?? null,
+            state: subsystemInput.state,
+            checkedAt,
+            lastHeartbeatAt: subsystemInput.lastHeartbeatAt,
+            latencyMs: subsystemInput.latencyMs,
+            uptimeSeconds: subsystemInput.uptimeSeconds,
+          };
+        },
+      );
+      const hasExistingHealthSamples =
+        existingHealthSamplesAtCheckedAt.length > 0;
 
       if (
-        subsystemStatus.previousState === null &&
-        subsystemStatus.state === "ONLINE"
+        hasExistingHealthSamples &&
+        existingHealthSamplesAtCheckedAt.length !==
+          preparedSubsystemStatuses.length
       ) {
-        return false;
+        const error = new Error(
+          "The snapshot partially overlaps existing data at checkedAt.",
+        );
+        error.status = 409;
+        throw error;
+      }
+      const hasConflictingExistingHealthSample =
+        hasExistingHealthSamples &&
+        preparedSubsystemStatuses.some((subsystemStatus) => {
+          const existingHealthSample = existingHealthSampleBySubsystemId.get(
+            subsystemStatus.subsystemId,
+          );
+
+          if (!existingHealthSample) {
+            return true;
+          }
+
+          return (
+            existingHealthSample.state !== subsystemStatus.state ||
+            !areNullableDatesEqual(
+              existingHealthSample.lastHeartbeatAt,
+              subsystemStatus.lastHeartbeatAt,
+            ) ||
+            existingHealthSample.latencyMs !== subsystemStatus.latencyMs ||
+            existingHealthSample.uptimeSeconds !== subsystemStatus.uptimeSeconds
+          );
+        });
+
+      if (hasConflictingExistingHealthSample) {
+        const error = new Error(
+          "A system-status snapshot already exists at checkedAt with different data.",
+        );
+        error.status = 409;
+        throw error;
+      }
+      const existingMonitorRunIds = new Set(
+        existingHealthSamplesAtCheckedAt.map(
+          (healthSample) => healthSample.monitorRunId,
+        ),
+      );
+
+      if (hasExistingHealthSamples && existingMonitorRunIds.size !== 1) {
+        const error = new Error(
+          "Existing health samples do not belong to one monitor run.",
+        );
+        error.status = 409;
+        throw error;
       }
 
-      return true;
-    },
-  );
-  const systemEventRows = eventSubsystemStatuses.map((subsystemStatus) => {
-    const isRecovery = subsystemStatus.state === "ONLINE";
+      const existingMonitorRunId = hasExistingHealthSamples
+        ? existingHealthSamplesAtCheckedAt[0].monitorRunId
+        : null;
+      if (existingMonitorRunId !== null) {
+        const existingMonitorRun =
+          await snapshotTransaction.monitorRun.findUnique({
+            where: {
+              id: existingMonitorRunId,
+            },
+            select: {
+              id: true,
+              status: true,
+              startedAt: true,
+              completedAt: true,
+              _count: {
+                select: {
+                  healthSamples: true,
+                  events: true,
+                },
+              },
+            },
+          });
 
-    const eventType = isRecovery ? "RECOVERY" : subsystemStatus.state;
+        if (
+          !existingMonitorRun ||
+          existingMonitorRun.status !== "COMPLETED" ||
+          existingMonitorRun.completedAt === null ||
+          existingMonitorRun._count.healthSamples !==
+            preparedSubsystemStatuses.length
+        ) {
+          const error = new Error(
+            "The existing snapshot is incomplete or inconsistent.",
+          );
+          error.status = 409;
+          throw error;
+        }
 
-    const stateLabel = subsystemStatus.state.toLowerCase().replace("_", " ");
+        return formatSystemStatusSnapshotResponse({
+          robot,
+          monitorRun: existingMonitorRun,
+          checkedAt,
+          subsystemStatuses: preparedSubsystemStatuses,
+          healthSampleCount: existingMonitorRun._count.healthSamples,
+          eventCount: existingMonitorRun._count.events,
+          wasCreated: false,
+        });
+      }
+      const staleSubsystemStatus = preparedSubsystemStatuses.find(
+        (subsystemStatus) => {
+          return (
+            subsystemStatus.previousCheckedAt !== null &&
+            checkedAt.getTime() < subsystemStatus.previousCheckedAt.getTime()
+          );
+        },
+      );
 
-    return {
-      subsystemId: subsystemStatus.subsystemId,
-      type: eventType,
-      title: isRecovery
-        ? `${subsystemStatus.name} recovered`
-        : `${subsystemStatus.name} ${stateLabel}`,
-      description: isRecovery
-        ? `${subsystemStatus.name} returned to online status.`
-        : `${subsystemStatus.name} reported ${stateLabel} status.`,
-      occurredAt: subsystemStatus.checkedAt,
-    };
-  });
+      if (staleSubsystemStatus) {
+        const error = new Error(
+          `Snapshot for ${staleSubsystemStatus.code} is older than its latest status.`,
+        );
+        error.status = 409;
+        throw error;
+      }
+      const healthSampleRows = preparedSubsystemStatuses
+        .map((subsystemStatus) => {
+          return {
+            subsystemId: subsystemStatus.subsystemId,
+            state: subsystemStatus.state,
+            checkedAt: subsystemStatus.checkedAt,
+            lastHeartbeatAt: subsystemStatus.lastHeartbeatAt,
+            latencyMs: subsystemStatus.latencyMs,
+            uptimeSeconds: subsystemStatus.uptimeSeconds,
+          };
+        })
+        .sort((firstRow, secondRow) => {
+          return firstRow.subsystemId.localeCompare(secondRow.subsystemId);
+        });
+      const eventSubsystemStatuses = preparedSubsystemStatuses.filter(
+        (subsystemStatus) => {
+          if (subsystemStatus.previousState === subsystemStatus.state) {
+            return false;
+          }
+
+          if (
+            subsystemStatus.previousState === null &&
+            subsystemStatus.state === "ONLINE"
+          ) {
+            return false;
+          }
+
+          return true;
+        },
+      );
+      const systemEventRows = eventSubsystemStatuses.map((subsystemStatus) => {
+        const isRecovery = subsystemStatus.state === "ONLINE";
+
+        const eventType = isRecovery ? "RECOVERY" : subsystemStatus.state;
+
+        const stateLabel = subsystemStatus.state
+          .toLowerCase()
+          .replace("_", " ");
+
+        return {
+          subsystemId: subsystemStatus.subsystemId,
+          type: eventType,
+          title: isRecovery
+            ? `${subsystemStatus.name} recovered`
+            : `${subsystemStatus.name} ${stateLabel}`,
+          description: isRecovery
+            ? `${subsystemStatus.name} returned to online status.`
+            : `${subsystemStatus.name} reported ${stateLabel} status.`,
+          occurredAt: subsystemStatus.checkedAt,
+        };
+      });
       const monitorRun = await snapshotTransaction.monitorRun.create({
         data: {
           status: "RUNNING",
@@ -789,22 +749,21 @@ if (staleSubsystemStatus) {
         systemEventCount = systemEventsResult.count;
       }
 
-      const completedMonitorRun =
-        await snapshotTransaction.monitorRun.update({
-          where: {
-            id: monitorRun.id,
-          },
-          data: {
-            status: "COMPLETED",
-            completedAt: new Date(),
-          },
-          select: {
-            id: true,
-            status: true,
-            startedAt: true,
-            completedAt: true,
-          },
-        });
+      const completedMonitorRun = await snapshotTransaction.monitorRun.update({
+        where: {
+          id: monitorRun.id,
+        },
+        data: {
+          status: "COMPLETED",
+          completedAt: new Date(),
+        },
+        select: {
+          id: true,
+          status: true,
+          startedAt: true,
+          completedAt: true,
+        },
+      });
 
       return formatSystemStatusSnapshotResponse({
         robot,
@@ -815,9 +774,9 @@ if (staleSubsystemStatus) {
         eventCount: systemEventCount,
         wasCreated: true,
       });
-  },
-  {
-    timeout: 10_000,
-  },
-);
+    },
+    {
+      timeout: 10_000,
+    },
+  );
 }

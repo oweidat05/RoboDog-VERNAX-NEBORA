@@ -124,3 +124,8 @@
         border-top: 1px solid rgba(38, 72, 114, 0.42);
     }
 }
+[data-system-meta-container] [data-signal-level="strong"] { color: #22d366; }
+[data-system-meta-container] [data-signal-level="fair"] { color: #f5b942; }
+[data-system-meta-container] [data-signal-level="weak"] { color: #f97316; }
+[data-system-meta-container] [data-signal-level="zero"] { color: #ff4055; }
+[data-system-meta-container] [data-signal-level="no-data"] { color: #71849a; }
