@@ -1,57 +1,119 @@
-# كيف تشغّل كنترولر MicroPython
+# كيف تشغّل الكنترولر — مع فهم كل خطوة
 
-How to run the MicroPython controller
+قبل التشغيل السريع، اقرأ الشرح العميق:
 
-## الفكرة
+[`شرح-للمبتدئين-الكنترولر-والتشفير.md`](./شرح-للمبتدئين-الكنترولر-والتشفير.md)
 
-ESP32-S3 يرسل أوامر `F/B/L/R/S` عبر ESP-NOW مشفّر.
+هذا الملف يترجم الفهم إلى خطوات عملية، مع **ليش** كل خطوة.
 
-## الجهاز
+---
 
-| دور | لوحة | منفذ | MAC |
-|---|---|---|---|
-| كنترولر | ESP32-S3 + MicroPython | `/dev/ttyACM0` | `DC:DA:0C:55:19:F0` |
+## 1) حضّر المنفذ
 
-## الملفات
+```bash
+ls -l /dev/ttyACM0
+```
+
+ماذا نتوقع؟  
+وجود جهاز يمثل قناة USB Serial للشريحة.
+
+إذا ما موجود:
+
+- افحص الكيبل (data مو شحن فقط)
+- جرّب منفذ USB ثاني
+- `lsusb` وابحث عن Espressif
+
+إذا موجود بس Permission denied:
+
+```bash
+sudo chmod 666 /dev/ttyACM0
+```
+
+ليش؟ لينكس يمنع الكتابة على أجهزة النظام بدون صلاحية.  
+بديل دائم: إضافة المستخدم لـ `dialout` ثم relogin.
+
+---
+
+## 2) تأكد إن الملفات على الشريحة
+
+من مجلد:
 
 ```text
 firmware/micropython-controller/
 ```
 
-- `lab_keys.py`
-- `controller.py`
-- `main.py`
-
-## تشغيل
-
 ```bash
-sudo chmod 666 /dev/ttyACM0
+mpremote connect /dev/ttyACM0 cp lab_keys.py controller.py main.py :
+mpremote connect /dev/ttyACM0 ls :
 ```
+
+ماذا يحدث؟  
+`mpremote` يفتح الجلسة مع MicroPython وينسخ الملفات إلى نظام ملفات الشريحة.
+
+ليش الثلاثة مع بعض؟
+
+- `lab_keys.py` أسرار/عناوين
+- `controller.py` منطق الإرسال
+- `main.py` نقطة التشغيل
+
+لو رفعت `controller.py` بدون `lab_keys.py`: الاستيراد يفشل.
+
+---
+
+## 3) شغّل التحكم
+
+افتح REPL ثم:
 
 ```python
 import main
 main.start()
 ```
 
-اكتب حرف أمر ثم Enter. أوقف بـ `Ctrl-C`.
+ماذا يحدث خلف الكواليس؟
 
-## رفع الملفات
+1. استيراد الموديول
+2. إنشاء `Controller` (راديو + ESP-NOW + مفاتيح)
+3. دخول حلقة قراءة الأوامر من Serial
+
+ليش مو تشغيل تلقائي؟  
+حتى ما تنحبس داخل حلقة وتفقد سهولة التشخيص/الرفع.
+
+---
+
+## 4) أرسل أوامر بوعي
+
+اكتب:
+
+```text
+S
+F
+```
+
+افهم الخرج:
+
+- `ack=True`: طبقة الراديو تقول إن الإرسال وصل لطرف يستجيب
+- `ack=False`: غالبًا ما في مستقبِل مناسب الآن، أو قناة/مفاتيح/مسافة
+
+جرّب تتتبع العداد: أول أمر counter=0، بعده 1، بعده 2...
+
+---
+
+## 5) أوقف بشكل صحيح
+
+`Ctrl-C` يقطع حلقة بايثون ويرجعك للـ REPL.
+
+هذا أفضل من قطع الكيبل كل مرة، لأنك تحافظ على الجلسة وتقدر تعدّل فورًا.
+
+---
+
+## أوامر مختصرة للمراجع
 
 ```bash
+sudo chmod 666 /dev/ttyACM0
 mpremote connect /dev/ttyACM0 cp lab_keys.py controller.py main.py :
 ```
 
-## تجربة من REPL
-
 ```python
-from controller import Controller
-c = Controller(channel=1)
-c.send_command("F")
-c.send_command("S")
+import main
+main.start()
 ```
-
-## ملاحظات
-
-- MicroPython: v1.29.0 SPIRAM_OCT
-- شغّل بـ `main.start()` عشان الـ REPL ما ينمسك
-- `python-controller/` على الكمبيوتر منفصل (demo فنكشنات)
