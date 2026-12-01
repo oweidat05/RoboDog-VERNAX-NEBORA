@@ -52,8 +52,8 @@ ESPNOW_LMK = bytes(
 # Type: 16 bytes (128-bit)
 # دوره: المفتاح الأساسي اللي منه تشتق حماية الـ LMK
 # Role: primary master key for ESP-NOW encryption setup
-# مهم: لازم نفس القيمة عند بايثون الكاميرا/الروبوت
-# Important: camera/robot Python side must use the same PMK bytes
+# مهم: الطرف المستقبِل لازم يستخدم نفس قيمة PMK
+# Important: the receiving peer must use the same PMK bytes
 ESPNOW_PMK = bytes(
     [
         0xD8,  # بايت رقم 0 من PMK / byte 0 of PMK
@@ -75,14 +75,12 @@ ESPNOW_PMK = bytes(
     ]
 )
 
-# ROBOT_MAC = عنوان الروبوت اللاسلكي
-# Robot wireless hardware address
+# ROBOT_MAC = عنوان الطرف المستقبِل على ESP-NOW
+# Receiving peer wireless address
 # نوعه: 6 بايت
 # Type: 6 bytes
 # كيف يأثر: الرسالة بتنبعت لهذا العنوان فقط (unicast)
 # Effect: we send only to this peer address
-# القيمة الحالية لـ ESP32-CAM بالمختبر
-# Current lab ESP32-CAM value
 ROBOT_MAC = bytes([0x78, 0x42, 0x1C, 0x6C, 0xCC, 0xDC])
 
 # CONTROLLER_MAC = عنوان لوحة الكنترولر (ESP32-S3) الحالية

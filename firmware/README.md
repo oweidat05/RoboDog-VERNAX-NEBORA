@@ -1,14 +1,13 @@
-# Firmware — VERNEX / RoboDog (Python only)
+# Firmware — VERNEX controller (Python)
 
-Both boards use **Python**.
+هذا المجلد لشغل **الكنترولر** بايثون.
 
 ## Stack
 
-| Board | Language | Path |
+| جزء | لغة | مسار |
 |---|---|---|
-| Controller ESP32-S3 | MicroPython | `micropython-controller/` |
-| Camera / robot | Python | add under e.g. `micropython-camera/` when ready |
-| PC logic / demo | Python | `python-controller/` |
+| كنترولر ESP32-S3 | MicroPython | `micropython-controller/` |
+| منطق/ديمو على الكمبيوتر | Python | `python-controller/` |
 
 ## Keys
 
@@ -16,7 +15,7 @@ Both boards use **Python**.
 
 ## Docs
 
-- Quick: [`README-تشغيل-سريع.md`](./README-تشغيل-سريع.md)
-- Beginner: [`شرح-للمبتدئين-الكنترولر-والتشفير.md`](./شرح-للمبتدئين-الكنترولر-والتشفير.md)
-- Protocol: [`تعارض-البروتوكول-والفنكشنات.md`](./تعارض-البروتوكول-والفنكشنات.md)
-- Run guide: [`كيف-تشغّل-الكنترولر-MicroPython.md`](./كيف-تشغّل-الكنترولر-MicroPython.md)
+- [`README-تشغيل-سريع.md`](./README-تشغيل-سريع.md)
+- [`شرح-للمبتدئين-الكنترولر-والتشفير.md`](./شرح-للمبتدئين-الكنترولر-والتشفير.md)
+- [`كيف-تشغّل-الكنترولر-MicroPython.md`](./كيف-تشغّل-الكنترولر-MicroPython.md)
+- [`تعارض-البروتوكول-والفنكشنات.md`](./تعارض-البروتوكول-والفنكشنات.md)

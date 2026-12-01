@@ -10,11 +10,9 @@
 #   3) يبني رسالة 8 بايت (counter + حرف أمر)
 #   4) يبعتها للروبوت لاسلكيًا
 #
-# كيف رح نشبكه مع الروبوت؟
-# How do we connect it to the robot?
-#   هذا الملف = المرسل (MicroPython)
-#   بايثون الكاميرا/الروبوت = المستقبِل
-#   الشرط: نفس المفاتيح + MAC مسموح + طول الرسالة 8
+# هذا الملف = المرسل (MicroPython) عبر ESP-NOW
+# This file = encrypted ESP-NOW sender
+# الشرط: نفس المفاتيح عند الطرف المستقبِل + طول الرسالة 8
 # ============================================================
 
 # struct = مكتبة تعبئة أرقام/حروف إلى بايتات مرتبة
@@ -150,8 +148,8 @@ class Controller:
         #   I  = unsigned int 32-bit = العداد counter
         #   B  = unsigned byte = رقم حرف الأمر
         #   3x = 3 بايت صفر padding عشان الطول الكلي 8
-        # ليش 8؟ هذا عقد lab المتفق عليه بين كنترولر بايثون وكاميرا بايثون
-        # Why 8? agreed lab wire size between both Python firmwares
+        # ليش 8؟ عقد lab الحالي لهالكنترولر
+        # Why 8? current lab wire size for this controller
         payload = struct.pack("<IB3x", self.counter, ord(cmd))
 
         # نرسل للروبوت

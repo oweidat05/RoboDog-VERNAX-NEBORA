@@ -16,7 +16,7 @@ Handoff notes for the software engineer owning the app
 ## 0) ملخص سريع للي صاحبه لازم يعرفه
 
 1. **Backend/Frontend (Aegiron):** تحسينات أمان وتشغيل: نسيت كلمة السر بالإيميل، soft-delete للمستخدم، مصادقة جهاز للـ telemetry، وواجهة login/user-management محدثة.
-2. **Firmware:** ستاك جديد بالكامل لكنترولر ESP32-S3 بـ MicroPython + ESP-NOW مشفّر + سكتش روبوت CAM + توثيق.
+2. **Firmware:** ستاك كنترولر ESP32-S3 بـ MicroPython + ESP-NOW مشفّر + توثيق.
 3. في مذكرة أمان أقدم بالمشروع: `SECURITY_CHANGES_FOR_SOFTWARE_ENGINEER.md` (First Login / Permissions). **هالملف الحالي يكمل بعدها** ويغطي اللي انضاف فوق `main` بهالبرنش.
 
 ---
@@ -162,9 +162,6 @@ npx prisma migrate deploy
 | `firmware/micropython-controller/main.py` | تشغيل يدوي: `import main; main.start()` |
 | `firmware/micropython-controller/README.md` | تشغيل مختصر |
 
-### روبوت / كاميرا
-كود بايثون عند المهندس الثاني — يُضاف لاحقًا. ملفات C اتشطبت.
-
 ### بايثون على الكمبيوتر (عقد الفنكشنات)
 | المسار | الدور |
 |---|---|
@@ -182,7 +179,7 @@ npx prisma migrate deploy
 
 **حالة الربط حاليًا:**  
 الكنترولر MicroPython جاهز يرسل `F/B/L/R/S` مشفّر.  
-لازم تشغيل بايثون الكاميرا بنفس المفاتيح وMAC الكنترولر `DC:DA:0C:55:19:F0` ثم تجربة `ack=True`.  
+تجربة `ack=True` مع الطرف المستقبِل بعد ما يكون جاهز بنفس المفاتيح.  
 بروتوكول PDF الكامل (16 بايت + ACK تطبيقي) لسا مرحلة لاحقة.
 
 ---
@@ -228,12 +225,7 @@ npx prisma migrate deploy
 
 ---
 
-## 10) تحديث 2026-12-02 — ستاك بايثون فقط
+## 10) تحديث 2026-12-02 — تركيز التوثيق على الكنترولر
 
-القرار: الكنترولر والكاميرا/الروبوت **بايثون**.
-
-- كنترولر: `firmware/micropython-controller/`
-- كاميرا بايثون: تُضاف للريبو لما يتوفر المسار من المهندس الثاني
-- مفاتيح الكنترولر: `firmware/micropython-controller/lab_keys.py`
-
-تجاهل أي نص قديم بهالملف كان يصف فيرموير قديم بلغة ثانية على الراديو.
+ملفات الشرح صارت عن كنترولر MicroPython فقط.
+المفاتيح: `firmware/micropython-controller/lab_keys.py`
