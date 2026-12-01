@@ -148,7 +148,7 @@ npx prisma migrate deploy
 
 ---
 
-## 6) Firmware — إضافة جديدة بالكامل (ما كانت على `main`)
+## 6) Firmware — ستاك بايثون (ما كان على `main`)
 
 المجلد كله جديد تحت:
 
@@ -162,12 +162,8 @@ npx prisma migrate deploy
 | `firmware/micropython-controller/main.py` | تشغيل يدوي: `import main; main.start()` |
 | `firmware/micropython-controller/README.md` | تشغيل مختصر |
 
-### روبوت + مفاتيح مشتركة
-| المسار | الدور |
-|---|---|
-| `firmware/robot_CAM_final.ino` | مستقبل أوامر lab على ESP32-CAM |
-| `firmware/espnow_lab_keys.h` | نفس المفاتيح للطرف C |
-| `firmware/controller_S3_final.ino` | نسخة Arduino قديمة للـ S3 (مرجع/بديل) |
+### روبوت / كاميرا
+كود بايثون عند المهندس الثاني — يُضاف لاحقًا. ملفات C اتشطبت.
 
 ### بايثون على الكمبيوتر (عقد الفنكشنات)
 | المسار | الدور |
@@ -228,3 +224,22 @@ npx prisma migrate deploy
 ---
 
 **للمهندس:** أي سؤال على نية التغيير (ليش) مو بس على الشكل — ابدأ من قسم Backend Prisma + auth.service + device-auth + firmware README السريع.
+
+
+---
+
+## 10) تحديث 2026-12-02 — شطب فيرموير C
+
+Team decision: controller + camera are **Python only**.
+
+Removed from `firmware/` on this branch:
+
+- `firmware/controller_S3_final.ino`
+- `firmware/robot_CAM_final.ino`
+- `firmware/espnow_lab_keys.h`
+
+Keys for the controller remain in `firmware/micropython-controller/lab_keys.py`.
+
+Camera Python firmware from the other engineer is **not in the repo yet**; add it under something like `firmware/micropython-camera/` when available.
+
+Ignore older handoff text that still describes `robot_CAM_final.ino` as the live robot stack.

@@ -11,9 +11,10 @@ What we did
 1. ثبّتنا **MicroPython** على ESP32-S3 (نسخة SPIRAM_OCT).
 2. كتبنا كنترولر بايثون يرسل أوامر مشفّرة عبر **ESP-NOW**.
 3. الأوامر الحالية (lab): `F` `B` `L` `R` `S`.
-4. التشفير: **PMK + LMK** (نفس القيم عند الروبوت).
-5. حدّثنا MAC الكنترولر في كود الروبوت إلى: `DC:DA:0C:55:19:F0`.
-6. وثّقنا التعارض مع بروتوكول PDF الكامل (لسا مرحلة لاحقة).
+4. التشفير: **PMK + LMK** في `lab_keys.py`.
+5. قرار الفريق: **الكنترولر والكاميرا بايثون** — ملفات Arduino C اتشطبت من `firmware/`.
+6. كود بايثون للكاميرا عند الصاحب؛ لازم ينضاف للريبو لما يعطينا المسار.
+7. وثّقنا التعارض مع بروتوكول PDF الكامل (لسا مرحلة لاحقة).
 
 ---
 
@@ -35,12 +36,9 @@ Important paths
 /home/oweidat/cyber/VERNEX-NEBORA-بدون-دوكر/firmware/micropython-controller/main.py
 ```
 
-### روبوت CAM (Arduino)
+### روبوت / كاميرا (Python — مش في الريبو بعد)
 
-```text
-/home/oweidat/cyber/VERNEX-NEBORA-بدون-دوكر/firmware/robot_CAM_final.ino
-/home/oweidat/cyber/VERNEX-NEBORA-بدون-دوكر/firmware/espnow_lab_keys.h
-```
+كود الكاميرا بايثون عند المهندس/الصاحب. ملفات C القديمة اتشطبت.
 
 ### شروحات
 
@@ -57,11 +55,9 @@ Important paths
 /home/oweidat/cyber/VERNEX-NEBORA-بدون-دوكر/firmware/python-controller/RoboDog_Controller_Functions.pdf
 ```
 
-### نسخة قديمة C للـ S3 (استُبدلت بـ MicroPython)
+### C مشطوب من firmware
 
-```text
-/home/oweidat/5ara/controller_S3_final.ino
-```
+`controller_S3_final.ino` و `robot_CAM_final.ino` و `espnow_lab_keys.h` اتحذفوا من شجرة المشروع على البرنش.
 
 ---
 
@@ -135,11 +131,10 @@ docker run --rm --device=/dev/ttyACM0 --security-opt label=disable \
 
 Link to robot
 
-1. فلّش `robot_CAM_final.ino` على ESP32-CAM  
-   (لازم فيه MAC الكنترولر `DC:DA:0C:55:19:F0`).
-2. شغّل الكنترولر كما فوق.
+1. فلّش/شغّل **فيرموير بايثون الكاميرا** (كود الصاحب) مع نفس المفاتيح/MAC.
+2. شغّل كنترولر MicroPython كما فوق.
 3. ابعت `S` بعدين `F`.
-4. النجاح = على الكنترولر `ack=True` + الروبوت يقبل الأمر.
+4. النجاح = `ack=True` + الكاميرا/الروبوت يقبل الأمر.
 
 إذا `ack=False`: روبوت مطفي / MAC قديم / مفاتيح مختلفة / مسافة.
 
@@ -167,9 +162,9 @@ Status
 
 **ضايل**
 
-1. فلاش روبوت CAM فعليًا
+1. إضافة كود بايثون الكاميرا إلى الريبو وربطه بنفس المفاتيح
 2. تجربة `ack=True` بين الجهازين
-3. ربط الحركة/السيرفو الحقيقي على الروبوت
+3. ربط الحركة/السيرفو الحقيقي
 4. لاحقًا: بروتوكول PDF v2 (16 بايت + ACK)
 
 ---
