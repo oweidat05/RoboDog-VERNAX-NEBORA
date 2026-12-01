@@ -5,7 +5,7 @@
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
-    <title>AEGIRON | Live Monitoring</title>
+    <title>VERNEX NEBORA | Live Monitoring</title>
 
     <link
       rel="icon"
@@ -29,6 +29,7 @@
     <link rel="stylesheet" href="assets/css/components/battery-indicator.css" />
 
     <link rel="stylesheet" href="assets/css/pages/live-monitoring.css" />
+    <link rel="stylesheet" href="assets/css/components/scope-note.css" />
     <script src="assets/js/components/camera-feed.js" defer></script>
 
     <script src="assets/js/components/sidebar.js" defer></script>
@@ -42,6 +43,7 @@
     <script src="assets/js/components/telemetry-widgets.js" defer></script>
     <script src="assets/js/pages/live-monitoring.js" defer></script>
     <script src="assets/js/components/system-meta.js" defer></script>
+    <script src="assets/js/components/scope-note.js" defer></script>
   </head>
 
   <body data-page-access-state="checking">
@@ -74,6 +76,13 @@
             data-component-name="system-meta"
           ></div>
         </header>
+        <aside
+          class="scope-note"
+          data-scope="mixed"
+          data-scope-title="Mixed page"
+          data-scope-body="Camera stream, overlays, and the latest-alert card are local demo UI. Robot telemetry widgets on this page still read /api/robots."
+          hidden
+        ></aside>
         <section
           class="live-monitoring-primary-grid"
           aria-label="Live surveillance overview"

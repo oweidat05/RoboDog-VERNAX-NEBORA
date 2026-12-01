@@ -969,14 +969,106 @@ function receiveTelemetrySnapshot(snapshot) {
   // Loading notifications update current cards, but never start extra history requests.
   if (snapshot.robot && snapshot.hasLoaded && !snapshot.isLoading) {
     void refreshTelemetry(true);
+    void runDeviceTrustCheck(snapshot.robot.id);
   }
 }
+
+let deviceTrustCheckStarted = false;
 
 function connectTelemetryData() {
   const data = window.aegironRobotData;
   data.subscribe(receiveTelemetrySnapshot);
   receiveTelemetrySnapshot(data.getSnapshot());
   data.start();
+}
+
+function setTrustLine(selector, text, className) {
+  const line = document.querySelector(selector);
+  if (!line) {
+    return;
+  }
+  line.textContent = text;
+  line.classList.remove("is-blocked", "is-allowed");
+  if (className) {
+    line.classList.add(className);
+  }
+}
+
+async function postTelemetrySample(robotId, source, messageId) {
+  const host = window.location.hostname || "127.0.0.1";
+  const response = await fetch(
+    `http://${host}:3000/api/robots/${encodeURIComponent(robotId)}/telemetry/samples`,
+    {
+      method: "POST",
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        source,
+        messageId,
+        observedAt: new Date().toISOString(),
+        data:
+          source === "esp32"
+            ? { robotBattery: { percentage: 9 } }
+            : { gps: { latitude: 31.95, longitude: 35.91 } },
+      }),
+    },
+  );
+  const payload = await response.json().catch(() => ({}));
+  return { status: response.status, payload };
+}
+
+async function runDeviceTrustCheck(robotId) {
+  const panel = document.querySelector("[data-device-trust]");
+  if (!panel || deviceTrustCheckStarted) {
+    return;
+  }
+  deviceTrustCheckStarted = true;
+  panel.hidden = false;
+  setTrustLine(
+    "[data-trust-spoof]",
+    "Sending fake ESP32 battery (9%) from this browser session…",
+  );
+  setTrustLine("[data-trust-operator]", "Then writing slam-laptop GPS as operator…");
+
+  try {
+    const spoof = await postTelemetrySample(
+      robotId,
+      "esp32",
+      `ui-spoof-${Date.now()}`,
+    );
+    const spoofCode = spoof.payload?.error?.code || "";
+    const spoofBlocked =
+      spoof.status === 403 && spoofCode === "DEVICE_AUTH_REQUIRED";
+    setTrustLine(
+      "[data-trust-spoof]",
+      spoofBlocked
+        ? `Blocked ${spoof.status} DEVICE_AUTH_REQUIRED — this login cannot pretend to be the robot.`
+        : `Unexpected result ${spoof.status} ${spoofCode || spoof.payload?.error?.message || ""}`.trim(),
+      spoofBlocked ? "is-blocked" : "",
+    );
+
+    const operator = await postTelemetrySample(
+      robotId,
+      "slam-laptop",
+      `ui-op-${Date.now()}`,
+    );
+    const operatorOk = operator.status === 201 || operator.status === 200;
+    setTrustLine(
+      "[data-trust-operator]",
+      operatorOk
+        ? `Allowed ${operator.status} — operator sources (slam-laptop / ai-worker) still work.`
+        : `Operator write failed ${operator.status} ${operator.payload?.error?.message || ""}`.trim(),
+      operatorOk ? "is-allowed" : "is-blocked",
+    );
+  } catch (error) {
+    setTrustLine(
+      "[data-trust-spoof]",
+      `Check failed: ${error.message || "network error"}`,
+      "is-blocked",
+    );
+  }
 }
 async function loadTelemetryHistory(robotId) {
   const range = telemetryState.range;

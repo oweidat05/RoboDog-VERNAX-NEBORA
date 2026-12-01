@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { prisma } from "../config/database.js";
 import {
   generateTemporaryPassword,
@@ -8,22 +9,55 @@ import {
   createSessionToken,
   hashSessionToken,
 } from "../utils/session-token.js";
+import {
+  buildPasswordResetUrl,
+  sendPasswordResetEmail,
+} from "../utils/email.js";
+import { writeAuditLog } from "./audit.service.js";
+
 const SESSION_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 const USER_ID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_FAILED_LOGIN_ATTEMPTS = 5;
 const LOCK_DURATION_MS = 15 * 60 * 1000;
 const SESSION_DURATION_MS = 60 * 60 * 1000;
+const PASSWORD_RESET_DURATION_MS = 15 * 60 * 1000;
+const GENERIC_FORGOT_PASSWORD_MESSAGE =
+  "If an account with that email exists, a password reset link has been sent.";
+const USER_DELETION_HOLD_MS = 3 * 24 * 60 * 60 * 1000;
 
 function serializeUser(user) {
   return {
     id: user.id,
     username: user.username,
+    email: user.email || null,
     displayName: user.displayName,
     role: String(user.role).toLowerCase(),
     isActive: Boolean(user.isActive),
     mustChangePassword: Boolean(user.mustChangePassword),
   };
+}
+
+function parseOptionalEmail(value) {
+  if (value == null || value === "") {
+    return null;
+  }
+  if (typeof value !== "string") {
+    const error = new Error("Email must be a string.");
+    error.status = 400;
+    throw error;
+  }
+  const email = normalizeEmail(value);
+  if (!email) {
+    return null;
+  }
+  if (!EMAIL_PATTERN.test(email) || email.length > 254) {
+    const error = new Error("Email is invalid.");
+    error.status = 400;
+    throw error;
+  }
+  return email;
 }
 
 export async function login(credentials) {
@@ -60,7 +94,7 @@ export async function login(credentials) {
       username: normalizedUsername,
     },
   });
-  if (!user) {
+  if (!user || user.deletedAt) {
     const error = new Error("Invalid username or password.");
     error.status = 401;
     throw error;
@@ -211,6 +245,7 @@ export async function authenticateSession(sessionToken) {
           role: true,
           isActive: true,
           mustChangePassword: true,
+          deletedAt: true,
         },
       },
     },
@@ -219,7 +254,8 @@ export async function authenticateSession(sessionToken) {
     !session ||
     session.revokedAt !== null ||
     session.expiresAt <= checkedAt ||
-    !session.user.isActive
+    !session.user.isActive ||
+    session.user.deletedAt
   ) {
     return null;
   }
@@ -270,6 +306,7 @@ export async function createUser(userData) {
   const normalizedUsername = username.trim().toLowerCase();
   const normalizedDisplayName = displayName.trim();
   const requestedRole = role.trim().toUpperCase();
+  const email = parseOptionalEmail(userData.email);
 
   if (normalizedUsername.length === 0 || normalizedUsername.length > 50) {
     const error = new Error("Username must be between 1 and 50 characters.");
@@ -306,6 +343,18 @@ export async function createUser(userData) {
     throw error;
   }
 
+  if (email) {
+    const existingEmail = await prisma.user.findFirst({
+      where: { email, deletedAt: null },
+      select: { id: true },
+    });
+    if (existingEmail) {
+      const error = new Error("Email is already taken.");
+      error.status = 409;
+      throw error;
+    }
+  }
+
   const tempPassword = generateTemporaryPassword();
   const tempPasswordHash = await hashPassword(tempPassword);
 
@@ -313,10 +362,22 @@ export async function createUser(userData) {
     data: {
       username: normalizedUsername,
       displayName: normalizedDisplayName,
+      email,
       passwordHash: tempPasswordHash,
       role: requestedRole,
       isActive: true,
       mustChangePassword: true,
+    },
+  });
+
+  await writeAuditLog({
+    actorKind: "SYSTEM",
+    action: "user.created",
+    targetType: "user",
+    targetId: newUser.id,
+    metadata: {
+      username: newUser.username,
+      role: String(newUser.role).toLowerCase(),
     },
   });
 
@@ -353,8 +414,8 @@ export async function updateUserStatus(userId, statusData, actingUserId) {
   }
 
   const updatedUser = await prisma.$transaction(async (tx) => {
-    const targetUser = await tx.user.findUnique({
-      where: { id: userId },
+    const targetUser = await tx.user.findFirst({
+      where: { id: userId, deletedAt: null },
       select: { id: true },
     });
 
@@ -392,12 +453,158 @@ export async function updateUserStatus(userId, statusData, actingUserId) {
     return user;
   });
 
+  await writeAuditLog({
+    actorKind: "USER",
+    actorUserId: actingUserId,
+    action: "user.status.changed",
+    targetType: "user",
+    targetId: updatedUser.id,
+    metadata: {
+      username: updatedUser.username,
+      isActive: requestedIsActive,
+    },
+  });
+
   return {
     user: serializeUser(updatedUser),
     message: requestedIsActive
       ? "User enabled successfully."
       : "User disabled successfully.",
   };
+}
+
+export async function deleteUser(userId, actingUserId) {
+  if (typeof userId !== "string" || !USER_ID_PATTERN.test(userId)) {
+    const error = new Error("User ID is invalid.");
+    error.status = 400;
+    throw error;
+  }
+
+  if (userId === actingUserId) {
+    const error = new Error("You cannot delete your own ROOT account.");
+    error.status = 400;
+    error.code = "SELF_DELETE_NOT_ALLOWED";
+    throw error;
+  }
+
+  const deletedUser = await prisma.$transaction(async (tx) => {
+    const targetUser = await tx.user.findFirst({
+      where: { id: userId, deletedAt: null },
+      select: {
+        id: true,
+        username: true,
+        role: true,
+      },
+    });
+
+    if (!targetUser) {
+      const error = new Error("User not found.");
+      error.status = 404;
+      throw error;
+    }
+
+    if (String(targetUser.role).toUpperCase() === "ROOT") {
+      const error = new Error("ROOT accounts cannot be deleted.");
+      error.status = 400;
+      error.code = "ROOT_DELETE_NOT_ALLOWED";
+      throw error;
+    }
+
+    const now = new Date();
+    const tombstoneUsername = `d.${targetUser.id.replaceAll("-", "").slice(0, 12)}`;
+    const burnedPasswordHash = await hashPassword(
+      `deleted-${randomBytes(24).toString("hex")}`,
+    );
+
+    const user = await tx.user.update({
+      where: { id: targetUser.id },
+      data: {
+        username: tombstoneUsername,
+        email: null,
+        displayName: "deleted",
+        passwordHash: burnedPasswordHash,
+        isActive: false,
+        mustChangePassword: true,
+        deletedAt: now,
+      },
+      select: {
+        id: true,
+        username: true,
+        role: true,
+        deletedAt: true,
+      },
+    });
+
+    await tx.authSession.updateMany({
+      where: { userId: targetUser.id, revokedAt: null },
+      data: { revokedAt: now },
+    });
+    await tx.passwordResetToken.deleteMany({
+      where: { userId: targetUser.id },
+    });
+    await tx.userDeletionHold.create({
+      data: {
+        originalUserId: targetUser.id,
+        originalUsername: targetUser.username,
+        originalRole: String(targetUser.role).toLowerCase(),
+        deletedByUserId: actingUserId,
+        deletedAt: now,
+        purgeAt: new Date(now.getTime() + USER_DELETION_HOLD_MS),
+      },
+    });
+
+    return { user, originalUsername: targetUser.username };
+  });
+
+  await writeAuditLog({
+    actorKind: "USER",
+    actorUserId: actingUserId,
+    action: "user.deleted",
+    targetType: "user",
+    targetId: deletedUser.user.id,
+    metadata: {
+      username: deletedUser.originalUsername,
+      holdDays: 3,
+    },
+  });
+
+  await purgeExpiredDeletedUsers();
+
+  return {
+    message: "User deleted. Residual history is purged after 3 days.",
+  };
+}
+
+export async function purgeExpiredDeletedUsers() {
+  const now = new Date();
+  const expiredHolds = await prisma.userDeletionHold.findMany({
+    where: {
+      purgedAt: null,
+      purgeAt: { lte: now },
+    },
+  });
+
+  for (const hold of expiredHolds) {
+    const burnedPasswordHash = await hashPassword(
+      `purged-${randomBytes(24).toString("hex")}`,
+    );
+    await prisma.$transaction(async (tx) => {
+      await tx.user.updateMany({
+        where: { id: hold.originalUserId, deletedAt: { not: null } },
+        data: {
+          displayName: "purged",
+          email: null,
+          passwordHash: burnedPasswordHash,
+        },
+      });
+      await tx.userDeletionHold.update({
+        where: { id: hold.id },
+        data: { purgedAt: now },
+      });
+    });
+  }
+
+  return expiredHolds.length;
 }
 
 export async function resetUserPassword(userId, actingUserId) {
@@ -418,8 +625,8 @@ export async function resetUserPassword(userId, actingUserId) {
   const passwordHash = await hashPassword(temporaryPassword);
 
   const updatedUser = await prisma.$transaction(async (tx) => {
-    const targetUser = await tx.user.findUnique({
-      where: { id: userId },
+    const targetUser = await tx.user.findFirst({
+      where: { id: userId, deletedAt: null },
       select: { id: true },
     });
 
@@ -460,6 +667,15 @@ export async function resetUserPassword(userId, actingUserId) {
     return user;
   });
 
+  await writeAuditLog({
+    actorKind: "USER",
+    actorUserId: actingUserId,
+    action: "user.password.reset",
+    targetType: "user",
+    targetId: updatedUser.id,
+    metadata: { username: updatedUser.username },
+  });
+
   return {
     user: serializeUser(updatedUser),
     temporaryPassword,
@@ -467,7 +683,7 @@ export async function resetUserPassword(userId, actingUserId) {
   };
 }
 
-export async function changePassword(userId, passwordData) {
+export async function changePassword(userId, passwordData, options = {}) {
   if (typeof userId !== "string" || userId.length === 0) {
     const error = new Error("User ID is required.");
     error.status = 400;
@@ -481,6 +697,16 @@ export async function changePassword(userId, passwordData) {
   }
 
   const { currentPassword, newPassword, confirmPassword } = passwordData;
+  const keepSessionId =
+    typeof options.keepSessionId === "string" && options.keepSessionId.length > 0
+      ? options.keepSessionId
+      : null;
+
+  if (typeof currentPassword !== "string" || currentPassword.length === 0) {
+    const error = new Error("Current password is required.");
+    error.status = 400;
+    throw error;
+  }
 
   if (typeof newPassword !== "string" || typeof confirmPassword !== "string") {
     const error = new Error("New password and confirm password must be strings.");
@@ -510,23 +736,47 @@ export async function changePassword(userId, passwordData) {
     throw error;
   }
 
-  if (typeof currentPassword === "string" && currentPassword.length > 0) {
-    const isCurrentValid = await verifyPassword(currentPassword, user.passwordHash);
-    if (!isCurrentValid) {
-      const error = new Error("Current password is incorrect.");
-      error.status = 400;
-      throw error;
-    }
+  const isCurrentValid = await verifyPassword(currentPassword, user.passwordHash);
+  if (!isCurrentValid) {
+    const error = new Error("Current password is incorrect.");
+    error.status = 400;
+    throw error;
   }
 
   const newPasswordHash = await hashPassword(newPassword);
 
-  const updatedUser = await prisma.user.update({
-    where: { id: user.id },
-    data: {
-      passwordHash: newPasswordHash,
-      mustChangePassword: false,
-    },
+  const updatedUser = await prisma.$transaction(async (tx) => {
+    const nextUser = await tx.user.update({
+      where: { id: user.id },
+      data: {
+        passwordHash: newPasswordHash,
+        mustChangePassword: false,
+        failedLoginAttempts: 0,
+        lockedUntil: null,
+      },
+      select: {
+        id: true,
+        username: true,
+        displayName: true,
+        role: true,
+        isActive: true,
+        mustChangePassword: true,
+      },
+    });
+
+    // Revoke every other active session so a stolen session cannot survive a password change.
+    await tx.authSession.updateMany({
+      where: {
+        userId: user.id,
+        revokedAt: null,
+        ...(keepSessionId ? { id: { not: keepSessionId } } : {}),
+      },
+      data: {
+        revokedAt: new Date(),
+      },
+    });
+
+    return nextUser;
   });
 
   return {
@@ -537,9 +787,13 @@ export async function changePassword(userId, passwordData) {
 
 export async function listUsers() {
   const users = await prisma.user.findMany({
+    where: {
+      deletedAt: null,
+    },
     select: {
       id: true,
       username: true,
+      email: true,
       displayName: true,
       role: true,
       isActive: true,
@@ -555,6 +809,7 @@ export async function listUsers() {
   return users.map((user) => ({
     id: user.id,
     username: user.username,
+    email: user.email || null,
     displayName: user.displayName,
     role: String(user.role).toLowerCase(),
     isActive: Boolean(user.isActive),
@@ -562,4 +817,205 @@ export async function listUsers() {
     createdAt: user.createdAt,
     updatedAt: user.updatedAt,
   }));
+}
+
+function normalizeEmail(email) {
+  return String(email || "")
+    .trim()
+    .toLowerCase();
+}
+
+export async function requestPasswordReset(payload) {
+  const genericResponse = {
+    message: GENERIC_FORGOT_PASSWORD_MESSAGE,
+  };
+
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return genericResponse;
+  }
+
+  const email = normalizeEmail(payload.email);
+  if (!EMAIL_PATTERN.test(email) || email.length > 254) {
+    return genericResponse;
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { email },
+    select: {
+      id: true,
+      username: true,
+      email: true,
+      isActive: true,
+    },
+  });
+
+  // Do not reveal whether the email exists, is inactive, or has no mailbox.
+  if (!user || !user.isActive || !user.email) {
+    return genericResponse;
+  }
+
+  const rawToken = createSessionToken();
+  const tokenHash = hashSessionToken(rawToken);
+  const expiresAt = new Date(Date.now() + PASSWORD_RESET_DURATION_MS);
+
+  await prisma.$transaction(async (tx) => {
+    await tx.passwordResetToken.updateMany({
+      where: {
+        userId: user.id,
+        usedAt: null,
+      },
+      data: {
+        usedAt: new Date(),
+      },
+    });
+
+    await tx.passwordResetToken.create({
+      data: {
+        userId: user.id,
+        tokenHash,
+        expiresAt,
+      },
+    });
+  });
+
+  const resetUrl = buildPasswordResetUrl(rawToken);
+  let delivery = "failed";
+  try {
+    const sent = await sendPasswordResetEmail({
+      to: user.email,
+      username: user.username,
+      resetUrl,
+    });
+    delivery = sent?.delivery || "smtp";
+  } catch (error) {
+    console.error("[password-reset] mail delivery failed:", error);
+  }
+
+  await writeAuditLog({
+    actorKind: "ANONYMOUS",
+    action: "user.password.reset.requested",
+    targetType: "user",
+    targetId: user.id,
+    metadata: {
+      delivery,
+    },
+  });
+
+  return genericResponse;
+}
+
+export async function completePasswordReset(payload) {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    const error = new Error("Reset data must be an object.");
+    error.status = 400;
+    throw error;
+  }
+
+  const { token, newPassword, confirmPassword } = payload;
+
+  if (typeof token !== "string" || !SESSION_TOKEN_PATTERN.test(token)) {
+    const error = new Error("Reset token is invalid or expired.");
+    error.status = 400;
+    throw error;
+  }
+
+  if (typeof newPassword !== "string" || typeof confirmPassword !== "string") {
+    const error = new Error("New password and confirm password must be strings.");
+    error.status = 400;
+    throw error;
+  }
+
+  if (newPassword !== confirmPassword) {
+    const error = new Error("New password and confirm password do not match.");
+    error.status = 400;
+    throw error;
+  }
+
+  if (newPassword.length < 10 || newPassword.length > 128) {
+    const error = new Error("Password length must be between 10 and 128 characters.");
+    error.status = 400;
+    throw error;
+  }
+
+  const tokenHash = hashSessionToken(token);
+  const now = new Date();
+  const passwordHash = await hashPassword(newPassword);
+
+  const updatedUser = await prisma.$transaction(async (tx) => {
+    const resetToken = await tx.passwordResetToken.findUnique({
+      where: { tokenHash },
+      include: {
+        user: {
+          select: {
+            id: true,
+            username: true,
+            displayName: true,
+            role: true,
+            isActive: true,
+            mustChangePassword: true,
+          },
+        },
+      },
+    });
+
+    if (
+      !resetToken ||
+      resetToken.usedAt !== null ||
+      resetToken.expiresAt <= now ||
+      !resetToken.user?.isActive
+    ) {
+      const error = new Error("Reset token is invalid or expired.");
+      error.status = 400;
+      throw error;
+    }
+
+    await tx.passwordResetToken.update({
+      where: { id: resetToken.id },
+      data: { usedAt: now },
+    });
+
+    await tx.passwordResetToken.updateMany({
+      where: {
+        userId: resetToken.userId,
+        usedAt: null,
+        id: { not: resetToken.id },
+      },
+      data: { usedAt: now },
+    });
+
+    const user = await tx.user.update({
+      where: { id: resetToken.userId },
+      data: {
+        passwordHash,
+        mustChangePassword: false,
+        failedLoginAttempts: 0,
+        lockedUntil: null,
+      },
+      select: {
+        id: true,
+        username: true,
+        displayName: true,
+        role: true,
+        isActive: true,
+        mustChangePassword: true,
+      },
+    });
+
+    await tx.authSession.updateMany({
+      where: {
+        userId: resetToken.userId,
+        revokedAt: null,
+      },
+      data: {
+        revokedAt: now,
+      },
+    });
+
+    return user;
+  });
+
+  return {
+    user: serializeUser(updatedUser),
+    message: "Password reset successfully. You can sign in with your new password.",
+  };
 }

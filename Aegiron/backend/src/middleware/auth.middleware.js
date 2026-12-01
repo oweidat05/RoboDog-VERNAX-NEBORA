@@ -22,6 +22,22 @@ export async function requireAuth(request, response, next) {
   }
 }
 
+export async function optionalAuth(request, response, next) {
+  try {
+    const sessionToken = request.cookies?.[SESSION_COOKIE_NAME];
+    if (!sessionToken) {
+      return next();
+    }
+    const authentication = await authenticateSession(sessionToken);
+    if (authentication) {
+      request.auth = authentication;
+    }
+    return next();
+  } catch (error) {
+    return next(error);
+  }
+}
+
 export function requirePasswordChangeCompleted(request, response, next) {
   if (request.auth?.user?.mustChangePassword === true) {
     return response.status(403).json({

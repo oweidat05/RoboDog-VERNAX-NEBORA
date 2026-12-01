@@ -3,7 +3,7 @@ const ALLOWED_CREATE_ROLES = Object.freeze([
   "OPERATOR",
   "VIEWER",
 ]);
-const USER_TABLE_COLUMN_COUNT = 7;
+const USER_TABLE_COLUMN_COUNT = 8;
 let authenticatedRootUserId = "";
 
 document.addEventListener("DOMContentLoaded", async () => {
@@ -25,6 +25,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     setupCreateUserModal(host);
     setupResetPasswordModal();
     setupUserStatusActions(host);
+    setupUserDeleteActions(host);
     await loadUsersList(host);
   } catch (_error) {
     window.location.replace("index.html");
@@ -145,10 +146,12 @@ async function handleCreateUserSubmit(event, host, modal, form) {
 
   const usernameInput = document.getElementById("create-user-username");
   const displayNameInput = document.getElementById("create-user-display-name");
+  const emailInput = document.getElementById("create-user-email");
   const roleSelect = document.getElementById("create-user-role");
   const values = {
     username: usernameInput?.value?.trim() || "",
     displayName: displayNameInput?.value?.trim() || "",
+    email: emailInput?.value?.trim() || "",
     role: roleSelect?.value?.trim().toUpperCase() || "",
   };
 
@@ -173,6 +176,7 @@ async function handleCreateUserSubmit(event, host, modal, form) {
       body: JSON.stringify({
         username: values.username,
         displayName: values.displayName,
+        email: values.email || undefined,
         role: values.role,
       }),
     });
@@ -238,6 +242,16 @@ function validateCreateUser(values) {
       message: "Display Name must be 100 characters or fewer.",
       element: document.getElementById("create-user-display-name"),
     };
+  }
+
+  if (values.email) {
+    if (!values.email.includes("@") || values.email.length > 254) {
+      return {
+        valid: false,
+        message: "Email is invalid.",
+        element: document.getElementById("create-user-email"),
+      };
+    }
   }
 
   if (!ALLOWED_CREATE_ROLES.includes(values.role)) {
@@ -362,6 +376,10 @@ async function loadUsersList(host) {
           ? escapeHtml(user.displayName)
           : "-";
       const username = escapeHtml(user.username);
+      const email =
+        user.email && String(user.email).trim()
+          ? escapeHtml(user.email)
+          : "—";
       const role = escapeHtml(user.role || "user").toLowerCase();
       const createdAtFormatted = user.createdAt ? formatDate(user.createdAt) : "-";
       const mustChangeClass = user.mustChangePassword
@@ -383,11 +401,16 @@ async function loadUsersList(host) {
       const resetTitle = resetDisabled
         ? "You cannot reset your own password."
         : `Reset password for ${user.username || "user"}`;
+      const deleteDisabled = isCurrentRoot || role === "root";
+      const deleteTitle = deleteDisabled
+        ? "ROOT accounts cannot be deleted."
+        : `Delete ${user.username || "user"}`;
 
       return `
         <tr>
           <td><strong>${username}</strong></td>
           <td>${displayName}</td>
+          <td>${email}</td>
           <td><span class="role-badge role-badge-${role}">${role}</span></td>
           <td><span class="status-flag ${mustChangeClass}">${mustChangeText}</span></td>
           <td><span class="user-status ${statusClass}" data-user-status>${statusText}</span></td>
@@ -414,6 +437,17 @@ async function loadUsersList(host) {
                 ${resetDisabled ? "disabled" : ""}
               >
                 Reset Password
+              </button>
+              <button
+                class="user-delete-action"
+                type="button"
+                data-user-delete-action
+                data-user-id="${escapeHtml(user.id)}"
+                data-username="${username}"
+                title="${escapeHtml(deleteTitle)}"
+                ${deleteDisabled ? "disabled" : ""}
+              >
+                Delete
               </button>
             </div>
           </td>
@@ -454,14 +488,38 @@ function setupUserStatusActions(host) {
     }
 
     const isActive = button.dataset.userActive === "true";
-    if (
-      isActive &&
-      !window.confirm("Are you sure you want to disable this account?")
-    ) {
+    if (isActive && button.dataset.confirming !== "true") {
+      button.dataset.confirming = "true";
+      button.dataset.originalLabel = button.textContent;
+      button.textContent = "Confirm disable";
       return;
     }
-
+    if (isActive) {
+      button.dataset.confirming = "false";
+    }
     updateUserStatus(host, button, !isActive);
+  });
+}
+
+function setupUserDeleteActions(host) {
+  const tableBody = document.getElementById("users-table-body");
+  if (!tableBody || tableBody.dataset.deleteActionsBound === "true") {
+    return;
+  }
+
+  tableBody.dataset.deleteActionsBound = "true";
+  tableBody.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-user-delete-action]");
+    if (!button || button.disabled) {
+      return;
+    }
+    if (button.dataset.confirming !== "true") {
+      button.dataset.confirming = "true";
+      button.dataset.originalLabel = button.textContent;
+      button.textContent = "Confirm delete";
+      return;
+    }
+    deleteUser(host, button);
   });
 }
 
@@ -657,14 +715,66 @@ function restoreUserActionButtons(row) {
 
   const statusButton = row.querySelector("[data-user-status-action]");
   const resetButton = row.querySelector("[data-user-reset-action]");
+  const deleteButton = row.querySelector("[data-user-delete-action]");
   if (statusButton) {
     statusButton.disabled =
       statusButton.dataset.userActive === "true" &&
       statusButton.dataset.userId === authenticatedRootUserId;
+    if (statusButton.dataset.confirming === "true") {
+      statusButton.textContent =
+        statusButton.dataset.originalLabel || "Disable";
+      statusButton.dataset.confirming = "false";
+    }
   }
   if (resetButton) {
     resetButton.disabled = resetButton.dataset.userId === authenticatedRootUserId;
     resetButton.textContent = "Reset Password";
+  }
+  if (deleteButton) {
+    deleteButton.disabled = deleteButton.dataset.userId === authenticatedRootUserId;
+    deleteButton.textContent = deleteButton.dataset.originalLabel || "Delete";
+    deleteButton.dataset.confirming = "false";
+  }
+}
+
+async function deleteUser(host, button) {
+  const row = button.closest("tr");
+  const userId = button.dataset.userId;
+  button.disabled = true;
+  button.textContent = "Deleting...";
+  row?.setAttribute("aria-busy", "true");
+
+  try {
+    const response = await fetch(
+      `http://${host}:3000/api/auth/users/${encodeURIComponent(userId)}`,
+      {
+        method: "DELETE",
+        credentials: "include",
+      },
+    );
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      showUserManagementFeedback(
+        data?.error?.message || "User could not be deleted.",
+        "error",
+      );
+      restoreUserActionButtons(row);
+      return;
+    }
+    row?.remove();
+    showUserManagementFeedback(
+      data.message || "User deleted. Residual history is purged after 3 days.",
+      "success",
+    );
+    await loadUsersList(host);
+  } catch (_error) {
+    showUserManagementFeedback(
+      "Cannot connect to the server. Please try again when the backend is available.",
+      "error",
+    );
+    restoreUserActionButtons(row);
+  } finally {
+    row?.removeAttribute("aria-busy");
   }
 }
 

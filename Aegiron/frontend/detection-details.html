@@ -5,7 +5,7 @@
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
-    <title>AEGIRON | Detection Details</title>
+    <title>VERNEX NEBORA | Detection Details</title>
 
     <link
       rel="icon"
@@ -29,6 +29,7 @@
     <link rel="stylesheet" href="assets/css/components/alert-states.css" />
     <link rel="stylesheet" href="assets/css/components/progress-ring.css" />
     <link rel="stylesheet" href="assets/css/pages/detection-details.css" />
+    <link rel="stylesheet" href="assets/css/components/scope-note.css" />
 
     <script src="assets/js/components/sidebar.js" defer></script>
 
@@ -42,6 +43,7 @@
     <script src="assets/js/shared/reading-utils.js" defer></script>
     <script src="assets/js/data/robot-data.js" defer></script>
     <script src="assets/js/components/system-meta.js" defer></script>
+    <script src="assets/js/components/scope-note.js" defer></script>
   </head>
 
   <body data-page-access-state="checking">
@@ -88,6 +90,13 @@
             data-component-name="system-meta"
           ></div>
         </header>
+        <aside
+          class="scope-note"
+          data-scope="ui"
+          data-scope-title="UI-only mock"
+          data-scope-body="This detail view is static HTML. There is no /api/detections endpoint."
+          hidden
+        ></aside>
         <section
           class="panel detection-alert-strip"
           aria-label="Selected alert information"

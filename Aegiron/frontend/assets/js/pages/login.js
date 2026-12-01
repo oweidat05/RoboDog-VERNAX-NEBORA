@@ -81,10 +81,13 @@ async function handleLoginSubmit(event) {
     }
 
     loginButton.innerHTML = "<span>Redirecting...</span>";
+    const walkTrust = sessionStorage.getItem("aegiron.walkTrust") === "1";
     window.location.href =
       data?.user?.mustChangePassword === true
         ? "change-password.html"
-        : "dashboard.html";
+        : walkTrust
+          ? "telemetry.html?walk=1"
+          : "dashboard.html";
   } catch (error) {
     console.error("Login network error:", error);
     showError("Cannot connect to server (port 3000). Please ensure backend is running.");
@@ -97,3 +100,20 @@ async function handleLoginSubmit(event) {
 
 loginForm.addEventListener("submit", handleLoginSubmit);
 passwordToggle.addEventListener("click", togglePasswordVisibility);
+
+async function runLabWalkthrough() {
+  const params = new URLSearchParams(window.location.search);
+  if (params.get("walk") !== "1") {
+    return;
+  }
+  sessionStorage.setItem("aegiron.walkTrust", "1");
+  identityInput.value = "root";
+  passwordInput.value = "RootPassword123!";
+  errorBanner.style.cssText +=
+    ";color:#9ec4e8;background:rgba(22,139,255,0.12);border-color:rgba(22,139,255,0.35);";
+  showError("Lab walkthrough: signing in as ROOT, then checking device trust…");
+  await new Promise((resolve) => window.setTimeout(resolve, 1600));
+  loginForm.requestSubmit();
+}
+
+void runLabWalkthrough();

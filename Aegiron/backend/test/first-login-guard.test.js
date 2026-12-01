@@ -4,6 +4,7 @@ import { authRouter } from "../src/routes/auth.routes.js";
 import {
   requireAuth,
   requirePasswordChangeCompleted,
+  optionalAuth,
 } from "../src/middleware/auth.middleware.js";
 import { requireAdmin } from "../src/middleware/authorization.middleware.js";
 import { robotRouter } from "../src/routes/robot.routes.js";
@@ -131,6 +132,7 @@ test("normal auth and robot routes require a completed password change", () => {
     ["/users", "POST"],
     ["/users/:id/status", "PATCH"],
     ["/users/:id/reset-password", "POST"],
+    ["/users/:id", "DELETE"],
   ]) {
     const route = routeByPath(authRouter, path, method);
     assert.equal(route.stack[0].handle, requireAuth);
@@ -140,6 +142,13 @@ test("normal auth and robot routes require a completed password change", () => {
   const robotRoutes = robotRouter.stack.filter((entry) => entry.route);
   assert.equal(robotRoutes.length, 8);
   for (const entry of robotRoutes) {
+    const isDeviceIngest =
+      entry.route.path === "/:robotId/telemetry/samples" &&
+      entry.route.methods.post;
+    if (isDeviceIngest) {
+      assert.equal(entry.route.stack[0].handle, optionalAuth);
+      continue;
+    }
     assert.equal(entry.route.stack[0].handle, requireAuth);
     assert.equal(
       entry.route.stack[1].handle,

@@ -5,7 +5,7 @@
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
-    <title>AEGIRON | Telemetry</title>
+    <title>VERNEX NEBORA | Telemetry</title>
 
     <link
       rel="icon"
@@ -45,7 +45,7 @@
     <script src="assets/js/data/robot-data.js" defer></script>
     <script src="assets/js/components/telemetry-widgets.js" defer></script>
     <script src="assets/js/shared/telemetry-history.js" defer></script>
-    <script src="assets/js/pages/telemetry.js" defer></script>
+    <script src="assets/js/pages/telemetry.js?v=5" defer></script>
       <script src="assets/js/components/system-meta.js" defer></script>
   </head>
 
@@ -75,6 +75,22 @@
             data-component-name="system-meta"
           ></div>
         </header>
+        <section
+          class="panel device-trust-panel"
+          data-device-trust
+          hidden
+        >
+          <header class="device-trust-header">
+            <h2 class="device-trust-title">Device trust check</h2>
+            <p class="device-trust-subtitle">
+              Can this signed-in session pretend to be the ESP32?
+            </p>
+          </header>
+          <ol class="device-trust-results">
+            <li data-trust-spoof>Waiting for robot…</li>
+            <li data-trust-operator>Waiting for robot…</li>
+          </ol>
+        </section>
         <form class="panel telemetry-toolbar" data-telemetry-toolbar>
           <div class="telemetry-filter-grid">
             <label class="filter-control telemetry-filter">

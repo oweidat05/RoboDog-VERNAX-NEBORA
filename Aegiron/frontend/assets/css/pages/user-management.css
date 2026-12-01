@@ -227,6 +227,34 @@
   opacity: 0.55;
 }
 
+.user-delete-action {
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid rgba(235, 77, 75, 0.56);
+  border-radius: 4px;
+  background-color: rgba(235, 77, 75, 0.1);
+  color: #ff8585;
+  font-size: 10px;
+  cursor: pointer;
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    color 160ms ease;
+}
+
+.user-delete-action:hover,
+.user-delete-action:focus-visible,
+.user-delete-action[data-confirming="true"] {
+  border-color: rgba(235, 77, 75, 0.9);
+  background-color: rgba(235, 77, 75, 0.22);
+  color: #ffffff;
+}
+
+.user-delete-action:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
 .user-table-empty {
   padding: 32px;
   text-align: center;

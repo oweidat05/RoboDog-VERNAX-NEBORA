@@ -1,11 +1,14 @@
 import {
   changePassword as changePasswordService,
+  completePasswordReset as completePasswordResetService,
   createUser as createUserService,
   listUsers as listUsersService,
   login as loginService,
+  requestPasswordReset as requestPasswordResetService,
   revokeSession,
   resetUserPassword as resetUserPasswordService,
   updateUserStatus as updateUserStatusService,
+  deleteUser as deleteUserService,
 } from "../services/auth.service.js";
 
 import { SESSION_COOKIE_NAME } from "../config/auth.js";
@@ -78,7 +81,26 @@ export async function changePassword(request, response, next) {
     const result = await changePasswordService(
       request.auth.user.id,
       request.body,
+      { keepSessionId: request.auth.sessionId },
     );
+    return response.status(200).json(result);
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function forgotPassword(request, response, next) {
+  try {
+    const result = await requestPasswordResetService(request.body);
+    return response.status(200).json(result);
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function resetPasswordWithToken(request, response, next) {
+  try {
+    const result = await completePasswordResetService(request.body);
     return response.status(200).json(result);
   } catch (error) {
     return next(error);
@@ -95,6 +117,29 @@ export async function updateUserStatus(request, response, next) {
     return response.status(200).json(result);
   } catch (error) {
     if (error.code === "SELF_DISABLE_NOT_ALLOWED") {
+      return response.status(400).json({
+        error: {
+          code: error.code,
+          message: error.message,
+        },
+      });
+    }
+    return next(error);
+  }
+}
+
+export async function deleteUser(request, response, next) {
+  try {
+    const result = await deleteUserService(
+      request.params.id,
+      request.auth.user.id,
+    );
+    return response.status(200).json(result);
+  } catch (error) {
+    if (
+      error.code === "SELF_DELETE_NOT_ALLOWED" ||
+      error.code === "ROOT_DELETE_NOT_ALLOWED"
+    ) {
       return response.status(400).json({
         error: {
           code: error.code,

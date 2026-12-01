@@ -3,12 +3,15 @@ import { rateLimit } from "express-rate-limit";
 import {
   changePassword,
   createUser,
+  forgotPassword,
   getCurrentUser,
   getUsers,
   login,
   logout,
+  resetPasswordWithToken,
   resetUserPassword,
   updateUserStatus,
+  deleteUser,
 } from "../controllers/auth.controller.js";
 import {
   requireAuth,
@@ -35,7 +38,30 @@ const loginRateLimiter = rateLimit({
   },
 });
 
+const forgotPasswordRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: {
+    error: {
+      code: "TOO_MANY_RESET_REQUESTS",
+      message: "Too many password reset requests. Please try again later.",
+    },
+  },
+});
+
 authRouter.post("/login", loginRateLimiter, login);
+authRouter.post(
+  "/forgot-password",
+  forgotPasswordRateLimiter,
+  forgotPassword,
+);
+authRouter.post(
+  "/reset-password",
+  forgotPasswordRateLimiter,
+  resetPasswordWithToken,
+);
 authRouter.get("/me", requireAuth, getCurrentUser);
 authRouter.post("/logout", requireAuth, logout);
 authRouter.get(
@@ -65,5 +91,12 @@ authRouter.post(
   requirePasswordChangeCompleted,
   requirePermission(PERMISSIONS.USER_MANAGEMENT_RESET_PASSWORD),
   resetUserPassword,
+);
+authRouter.delete(
+  "/users/:id",
+  requireAuth,
+  requirePasswordChangeCompleted,
+  requirePermission(PERMISSIONS.USER_MANAGEMENT_DELETE),
+  deleteUser,
 );
 authRouter.post("/change-password", requireAuth, changePassword);

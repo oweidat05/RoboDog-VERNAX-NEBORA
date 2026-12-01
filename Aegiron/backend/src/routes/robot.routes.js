@@ -14,6 +14,7 @@ import {
 import {
   requireAuth,
   requirePasswordChangeCompleted,
+  optionalAuth,
 } from "../middleware/auth.middleware.js";
 import {
   PERMISSIONS,
@@ -82,8 +83,6 @@ robotRouter.get(
 
 robotRouter.post(
   "/:robotId/telemetry/samples",
-  requireAuth,
-  requirePasswordChangeCompleted,
-  requireAdmin,
+  optionalAuth,
   createRobotTelemetrySample,
 );

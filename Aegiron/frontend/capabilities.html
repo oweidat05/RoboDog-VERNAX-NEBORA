@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>VERNEX NEBORA | Capabilities</title>
+    <link
+      rel="icon"
+      type="image/png"
+      href="assets/images/logo/aegiron-brand-mark.png"
+    />
+    <link rel="stylesheet" href="assets/css/base.css" />
+    <link rel="stylesheet" href="assets/css/layouts/app-shell.css" />
+    <link rel="stylesheet" href="assets/css/components/sidebar.css" />
+    <link rel="stylesheet" href="assets/css/components/page-header.css" />
+    <link rel="stylesheet" href="assets/css/components/panel.css" />
+    <link rel="stylesheet" href="assets/css/components/scope-note.css" />
+
+    <script src="assets/js/components/sidebar.js" defer></script>
+    <script src="assets/js/components/component-loader.js" defer></script>
+    <script src="assets/js/components/live-datetime.js" defer></script>
+    <script src="assets/js/api/robot-api.js" defer></script>
+    <script src="assets/js/shared/reading-utils.js" defer></script>
+    <script src="assets/js/data/robot-data.js" defer></script>
+    <script src="assets/js/components/system-meta.js" defer></script>
+    <script src="assets/js/components/scope-note.js" defer></script>
+  </head>
+
+  <body data-page-access-state="checking">
+    <div class="app-layout">
+      <aside
+        class="sidebar"
+        data-sidebar-container
+        data-component-src="components/sidebar.html"
+        data-component-name="sidebar"
+      ></aside>
+
+      <main class="app-main">
+        <header class="page-header">
+          <div class="page-heading">
+            <h1 class="page-title">Capabilities</h1>
+            <p class="page-subtitle">
+              Implemented vs UI-only vs Planned — honest scope for F-C01
+            </p>
+          </div>
+          <div
+            class="system-meta"
+            data-system-meta-container
+            data-component-src="components/system-meta.html"
+            data-component-name="system-meta"
+          ></div>
+        </header>
+
+        <p class="capabilities-intro">
+          Screens that look operational are labeled here so a demo is not
+          mistaken for a live API. Login, users, telemetry, and system status
+          talk to <code>/api/auth</code> and <code>/api/robots</code>. Alerts,
+          detections, and camera feeds do not.
+        </p>
+
+        <div class="capabilities-legend" aria-label="Status legend">
+          <span class="cap-live">Implemented</span>
+          <span class="cap-mock">UI-only</span>
+          <span class="cap-plan">Planned</span>
+        </div>
+
+        <section class="panel" aria-label="Capability matrix">
+          <table class="capabilities-table">
+            <caption class="visually-hidden">
+              Surface status and data source
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Surface</th>
+                <th scope="col">Status</th>
+                <th scope="col">Source</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Login / logout / change password / reset</td>
+                <td><span class="cap-live">Implemented</span></td>
+                <td><code>/api/auth/*</code></td>
+              </tr>
+              <tr>
+                <td>User Management (ROOT)</td>
+                <td><span class="cap-live">Implemented</span></td>
+                <td><code>/api/auth/users</code></td>
+              </tr>
+              <tr>
+                <td>Telemetry cards / history / table</td>
+                <td><span class="cap-live">Implemented</span></td>
+                <td><code>/api/robots/:id/telemetry/*</code></td>
+              </tr>
+              <tr>
+                <td>System Status / heartbeat</td>
+                <td><span class="cap-live">Implemented</span></td>
+                <td><code>/api/robots/:id/system-status*</code></td>
+              </tr>
+              <tr>
+                <td>Dashboard robot / status metrics</td>
+                <td><span class="cap-live">Implemented</span></td>
+                <td>Robot + telemetry APIs</td>
+              </tr>
+              <tr>
+                <td>Dashboard camera panel</td>
+                <td><span class="cap-mock">UI-only</span></td>
+                <td>No Camera API</td>
+              </tr>
+              <tr>
+                <td>Live Monitoring camera / AI overlay</td>
+                <td><span class="cap-mock">UI-only</span></td>
+                <td>Local video + static copy</td>
+              </tr>
+              <tr>
+                <td>Alerts list</td>
+                <td><span class="cap-mock">UI-only</span></td>
+                <td><code>alerts.js</code> → <code>baseAlertRecords</code></td>
+              </tr>
+              <tr>
+                <td>Detection Details</td>
+                <td><span class="cap-mock">UI-only</span></td>
+                <td>Static HTML, no <code>/api/detections</code></td>
+              </tr>
+              <tr>
+                <td>Settings / robot drive-from-web</td>
+                <td><span class="cap-plan">Planned</span></td>
+                <td>Not built</td>
+              </tr>
+              <tr>
+                <td>SMTP mail delivery</td>
+                <td><span class="cap-live">Implemented</span></td>
+                <td>Nodemailer → lab Mailpit <code>127.0.0.1:1025</code> (Gmail via <code>SMTP_*</code>)</td>
+              </tr>
+              <tr>
+                <td>ESP-NOW field keys</td>
+                <td><span class="cap-plan">Lab keys</span></td>
+                <td><code>espnow_lab_keys.h</code> — rotate before field use</td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

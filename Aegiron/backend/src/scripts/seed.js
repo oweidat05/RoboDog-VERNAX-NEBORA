@@ -1,6 +1,10 @@
 import "dotenv/config";
 import { prisma } from "../config/database.js";
 import { hashPassword } from "../utils/password.js";
+import {
+  createDeviceToken,
+  hashDeviceToken,
+} from "../services/device-auth.service.js";
 
 async function main() {
   const adminUsername = process.env.ADMIN_USERNAME?.trim().toLowerCase();
@@ -12,18 +16,22 @@ async function main() {
     );
   }
   const adminPasswordHash = await hashPassword(adminPassword);
+  const adminEmail =
+    process.env.ADMIN_EMAIL?.trim().toLowerCase() || "admin@aegiron.local";
   await prisma.user.upsert({
     where: {
       username: adminUsername,
     },
     update: {
       displayName: adminDisplayName,
+      email: adminEmail,
       role: "ADMIN",
       isActive: true,
     },
     create: {
       username: adminUsername,
       displayName: adminDisplayName,
+      email: adminEmail,
       passwordHash: adminPasswordHash,
       role: "ADMIN",
       isActive: true,
@@ -35,36 +43,48 @@ async function main() {
   const rootPassword = process.env.ROOT_PASSWORD;
   if (rootUsername && rootDisplayName && rootPassword) {
     const rootPasswordHash = await hashPassword(rootPassword);
+    const rootEmail =
+      process.env.ROOT_EMAIL?.trim().toLowerCase() || "root@aegiron.local";
     await prisma.user.upsert({
       where: {
         username: rootUsername,
       },
       update: {
         displayName: rootDisplayName,
+        email: rootEmail,
         role: "ROOT",
         isActive: true,
       },
       create: {
         username: rootUsername,
         displayName: rootDisplayName,
+        email: rootEmail,
         passwordHash: rootPasswordHash,
         role: "ROOT",
         isActive: true,
       },
     });
   }
+  const presentedDeviceToken =
+    process.env.ROBOT_DEVICE_TOKEN?.trim() || createDeviceToken();
+  const deviceTokenHash = hashDeviceToken(presentedDeviceToken);
   const robot = await prisma.robot.upsert({
     where: {
       code: "AEGIRON-01",
     },
     update: {
       name: "AEGIRON Robot 01",
+      deviceTokenHash,
     },
     create: {
       code: "AEGIRON-01",
       name: "AEGIRON Robot 01",
+      deviceTokenHash,
     },
   });
+  console.info(
+    `[seed] Robot ${robot.code} device token (store for ESP32): ${presentedDeviceToken}`,
+  );
   const camera = await prisma.camera.upsert({
     where: {
       code: "ESP32-CAM-01",

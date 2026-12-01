@@ -3,13 +3,15 @@
                 <img class="sidebar-brand-symbol" src="assets/images/logo/aegiron-brand-mark.png" alt="" width="120"
                     height="73" />
 
-                <img class="sidebar-wordmark" src="assets/images/logo/aegiron-wordmark.png" alt="AEGIRON" width="145"
-                    height="32" />
+                <p class="sidebar-wordmark-text" aria-label="VERNEX NEBORA">
+                    <span class="sidebar-wordmark-primary">VERNEX</span>
+                    <span class="sidebar-wordmark-secondary">NEBORA</span>
+                </p>
 
                 <p class="sidebar-tagline">
-                    SMART QUADRUPED
+                    INTELLIGENT ROBOTIC
                     <br />
-                    SURVEILLANCE PLATFORM
+                    RECONNAISSANCE PLATFORM
                 </p>
             </header>
             <nav class="sidebar-navigation" aria-label="Dashboard section">
@@ -29,6 +31,7 @@
                                 width="22" height="22" />
 
                             <span>Live Monitoring</span>
+                            <span class="sidebar-scope-chip" data-chip="mixed" title="Camera is mock; telemetry widgets use the API">Mixed</span>
                         </a>
                     </li>
 
@@ -38,10 +41,7 @@
                                 height="22" />
 
                             <span>Alerts</span>
-
-                            <span class="sidebar-alert-badge" aria-label="3 unread alerts">
-                                3
-                            </span>
+                            <span class="sidebar-scope-chip" title="Static demo records. There is no alerts API">UI</span>
                         </a>
                     </li>
 
@@ -69,6 +69,15 @@
                                 height="22" />
 
                             <span>User Management</span>
+                        </a>
+                    </li>
+
+                    <li class="sidebar-menu-item">
+                        <a class="sidebar-link" href="capabilities.html">
+                            <img class="sidebar-icon" src="assets/icons/navigation/system-status.svg" alt="" width="22"
+                                height="22" />
+
+                            <span>Capabilities</span>
                         </a>
                     </li>
 
