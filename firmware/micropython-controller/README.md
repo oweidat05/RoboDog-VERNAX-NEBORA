@@ -1,14 +1,10 @@
 # MicroPython Controller — VERNEX NEBORA
 
-إذا أنت مبتدئ، ابدأ من هذا الملف:
-
-Beginner start here:
+للمبتدئين:
 
 `/home/oweidat/cyber/VERNEX-NEBORA-بدون-دوكر/firmware/شرح-للمبتدئين-الكنترولر-والتشفير.md`
 
-## المسارات المطلقة
-
-Absolute paths
+## المسارات
 
 ```text
 /home/oweidat/cyber/VERNEX-NEBORA-بدون-دوكر/firmware/micropython-controller/lab_keys.py
@@ -16,26 +12,18 @@ Absolute paths
 /home/oweidat/cyber/VERNEX-NEBORA-بدون-دوكر/firmware/micropython-controller/main.py
 ```
 
-كل ملف فيه تعليقات تحت/جنب الأسطر تشرح:
-
-- شو يعمل السطر
-- شو نوعه
-- كيف يأثر
-- وين يدخل التشفير
-- كيف يرتبط بالروبوت
-
-## تشغيل سريع
+## تشغيل
 
 ```python
 import main
 main.start()
 ```
 
-ثم اكتب: `F` `B` `L` `R` `S`
+ثم: `F` `B` `L` `R` `S`
 
-## الشبك مع الروبوت
+## الشبك مع روبوت بايثون
 
-1. نفس المفاتيح في `lab_keys.py` و `espnow_lab_keys.h`
-2. روبوت CAM فيه MAC الكنترولر `DC:DA:0C:55:19:F0`
+1. نفس المفاتيح في `lab_keys.py` عند الطرفين
+2. الروبوت يسمح بـ MAC الكنترولر `DC:DA:0C:55:19:F0`
 3. حزمة الهواء = 8 بايت
-4. إذا `ack=True` معناها الراديو وصل للروبوت
+4. `ack=True` يعني الراديو وصل

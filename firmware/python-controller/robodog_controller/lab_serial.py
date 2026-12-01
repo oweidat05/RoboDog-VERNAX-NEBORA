@@ -1,6 +1,6 @@
 """Talk to the current C controller firmware over USB serial.
 
-``controller_S3_final.ino`` reads plain characters ``F/B/L/R/S`` from Serial
+MicroPython controller reads plain characters ``F/B/L/R/S`` from Serial
 and forwards them over ESP-NOW. This helper maps PDF axes → those chars.
 """
 

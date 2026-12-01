@@ -37,7 +37,7 @@ def _parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
         "--mode",
         choices=("pdf", "lab"),
         default="lab",
-        help="pdf = 16-byte PDF v2 frames; lab = F/B/L/R/S for current robot_CAM firmware",
+        help="pdf = 16-byte PDF v2 frames; lab = F/B/L/R/S for current Python lab radio",
     )
     parser.add_argument(
         "--transport",

@@ -6,7 +6,7 @@ Two formats live side-by-side:
 2) Current lab firmware format (``uint32 counter`` + ``char command``)
 
 The PDF is the function contract. The lab codec lets us exercise today's
-flashed ``robot_CAM_final.ino`` until the robot side speaks v2.
+lab letter packets until both Python firmwares speak PDF v2.
 """
 
 from __future__ import annotations
@@ -195,10 +195,9 @@ def build_cmd(
 # Current lab firmware — counter + single command char
 # ---------------------------------------------------------------------------
 
-# Logical payload is 5 bytes (uint32 + char). On ESP32/Arduino without
-# ``__attribute__((packed))``, ``sizeof(CommandMessage)`` is **8** because of
-# alignment padding after ``char``. ``robot_CAM_final.ino`` rejects any other
-# length. MicroPython ESP-NOW must use ``pack_esp32()`` (8 bytes), not ``pack()``.
+# Logical payload is 5 bytes (uint32 + char). On-air lab frames use **8**
+# bytes (counter + command + 3 pad). MicroPython ESP-NOW must use
+# ``pack_esp32()`` (8 bytes), not ``pack()``.
 LAB_SIZE = 5
 LAB_ESP32_SIZE = 8
 LAB_ESP32_STRUCT = struct.Struct("<IB3x")  # counter + command + 3 pad bytes
@@ -217,7 +216,7 @@ class LabCommand:
         return self.counter.to_bytes(4, "little") + cmd
 
     def pack_esp32(self) -> bytes:
-        """Wire format matching Arduino ``sizeof(CommandMessage) == 8``."""
+        """On-air lab wire format: 8 bytes (counter + command + pad)."""
         cmd = self.command.encode("ascii")[:1]
         if not cmd:
             raise ValueError("lab command char required")
@@ -235,7 +234,7 @@ class LabCommand:
 def axes_to_lab_command(axes: MotionAxes, *, enabled: bool) -> str:
     """Map PDF axes onto today's single-letter lab commands.
 
-    Used only while the robot still runs ``robot_CAM_final.ino``.
+    Used while both Python firmwares still speak lab letters on the radio.
     """
     if not enabled:
         return "S"

@@ -181,8 +181,8 @@ npx prisma migrate deploy
 | `firmware/كيف-تشغّل-الكنترولر-MicroPython.md` | خطوات تشغيل |
 
 **حالة الربط حاليًا:**  
-الكنترولر جاهز يرسل `F/B/L/R/S` مشفّر.  
-لازم فلاش CAM بـ MAC الكنترولر `DC:DA:0C:55:19:F0` وتجربة `ack=True`.  
+الكنترولر MicroPython جاهز يرسل `F/B/L/R/S` مشفّر.  
+لازم تشغيل بايثون الكاميرا بنفس المفاتيح وMAC الكنترولر `DC:DA:0C:55:19:F0` ثم تجربة `ack=True`.  
 بروتوكول PDF الكامل (16 بايت + ACK تطبيقي) لسا مرحلة لاحقة.
 
 ---
@@ -228,18 +228,12 @@ npx prisma migrate deploy
 
 ---
 
-## 10) تحديث 2026-12-02 — شطب فيرموير C
+## 10) تحديث 2026-12-02 — ستاك بايثون فقط
 
-Team decision: controller + camera are **Python only**.
+القرار: الكنترولر والكاميرا/الروبوت **بايثون**.
 
-Removed from `firmware/` on this branch:
+- كنترولر: `firmware/micropython-controller/`
+- كاميرا بايثون: تُضاف للريبو لما يتوفر المسار من المهندس الثاني
+- مفاتيح الكنترولر: `firmware/micropython-controller/lab_keys.py`
 
-- `firmware/controller_S3_final.ino`
-- `firmware/robot_CAM_final.ino`
-- `firmware/espnow_lab_keys.h`
-
-Keys for the controller remain in `firmware/micropython-controller/lab_keys.py`.
-
-Camera Python firmware from the other engineer is **not in the repo yet**; add it under something like `firmware/micropython-camera/` when available.
-
-Ignore older handoff text that still describes `robot_CAM_final.ino` as the live robot stack.
+تجاهل أي نص قديم بهالملف كان يصف فيرموير قديم بلغة ثانية على الراديو.

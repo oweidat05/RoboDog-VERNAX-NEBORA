@@ -4,53 +4,34 @@ How to run the MicroPython controller
 
 ## الفكرة
 
-Idea
+الكاميرا بايثون، والكنترولر كمان بايثون (MicroPython على ESP32-S3).
 
-الكاميرا ستاك بايثون، فخلّينا كنترولر ESP32-S3 كمان بايثون (MicroPython).
+الأوامر الحالية على الراديو:
 
-Camera stack is Python, so the ESP32-S3 controller is MicroPython too.
-
-اللوحة تبعت أوامر مشفّرة ESP-NOW للروبوت:
-
-The board sends encrypted ESP-NOW commands to the robot:
-
-- `F` قدام / forward
-- `B` ورا / back
-- `L` يسار / left
-- `R` يمين / right
-- `S` توقف / stop
+- `F` قدام
+- `B` ورا
+- `L` يسار
+- `R` يمين
+- `S` توقف
 
 ## الأجهزة
-
-Hardware
 
 | دور | لوحة | منفذ عادة | MAC |
 |---|---|---|---|
 | كنترولر | ESP32-S3 + MicroPython | `/dev/ttyACM0` | `DC:DA:0C:55:19:F0` |
-| روبوت | ESP32-CAM + Arduino C | `/dev/ttyUSB0` | `78:42:1C:6C:CC:DC` |
+| كاميرا/روبوت | ESP + Python | غالبًا `/dev/ttyUSB0` أو `/dev/ttyACM1` | `78:42:1C:6C:CC:DC` (لاب) |
 
 ## الملفات
 
-Files
+```text
+firmware/micropython-controller/
+```
 
-المسار:
-
-Path:
-
-`firmware/micropython-controller/`
-
-- `lab_keys.py` — مفاتيح PMK/LMK + MAC (نفس `espnow_lab_keys.h`)
+- `lab_keys.py` — PMK/LMK + MAC
 - `controller.py` — إرسال ESP-NOW
-- `main.py` — يقلع مع البوت ويقرأ الأوامر من USB Serial
-- `README.md` — ملخص إنجليزي قصير
+- `main.py` — تشغيل يدوي بدون ما يمسك الـ REPL عند البوت
 
-## صلاحية المنفذ على هالجهاز
-
-Serial permission on this machine
-
-المستخدم مش بمجموعة `dialout`. قبل الشغل:
-
-User is not in `dialout`. Before work:
+## صلاحية المنفذ
 
 ```bash
 sudo chmod 666 /dev/ttyACM0
@@ -58,60 +39,37 @@ sudo chmod 666 /dev/ttyACM0
 
 أو دائم:
 
-Or permanent:
-
 ```bash
 sudo usermod -aG dialout $USER
 ```
 
-(بعدها تسجيل خروج/دخول)
+ثم تسجيل خروج/دخول.
 
-(Then log out/in)
+## تشغيل
 
-## تشغيل سريع
+1. وصّل S3
+2. Serial `115200`
+3. نفّذ:
 
-Quick run
+```python
+import main
+main.start()
+```
 
-1. وصّل ESP32-S3 بالـ USB.
-2. افتح Serial على `/dev/ttyACM0` بسرعة `115200`.
-3. لازم تشوف سطر MicroPython و `Ready. Commands: F B L R S`.
-4. اكتب حرف أمر ثم Enter: `F` أو `S` ...
+4. اكتب حرف أمر ثم Enter
 
 إذا `ack=False`:
 
-If `ack=False`:
+- روبوت بايثون مطفي، أو
+- مفاتيح/MAC غير متطابقة
 
-- الروبوت مطفي، أو
-- الروبوت لسا عليه MAC الكنترولر القديم `14:C1:9F:C1:36:5C`
-
-لازم فلّش `robot_CAM_final.ino` بعد تحديث الـ MAC إلى:
-
-You must flash `robot_CAM_final.ino` after updating MAC to:
-
-`DC:DA:0C:55:19:F0`
-
-(الملف بالمشروع محدّث؛ الفلاش على الكاميرا لسا مطلوب)
-
-(Source is updated; CAM flash is still required)
-
-## رفع الملفات من جديد
-
-Re-upload files
+## رفع الملفات
 
 ```bash
 mpremote connect /dev/ttyACM0 cp lab_keys.py controller.py main.py :
 ```
 
-إذا `main.py` ماسك الـ REPL:
-
-If `main.py` holds the REPL:
-
-- اضغط Ctrl-C عدة مرات، أو
-- سمّه مؤقتًا `main.py.off` على اللوحة
-
 ## تجربة من REPL
-
-REPL test
 
 ```python
 from controller import Controller
@@ -120,21 +78,8 @@ c.send_command("F")
 c.send_command("S")
 ```
 
-## ملاحظات فلاش
+## ملاحظات
 
-Flash notes
-
-- حجم فلاش اللوحة: 16MB
-- MicroPython الحالي: v1.29.0 `ESP32_GENERIC_S3-SPIRAM_OCT` (لوحة فيها 8MB PSRAM)
-- التشغيل اليدوي: `import main; main.start()` (ما في loop تلقائي على البوت عشان الـ REPL ما ينمسك)
-- على هالجهاز `esptool` عبر Serial غالبًا يفشل إلا بوضع BOOT؛ OpenOCD USB-JTAG ينجح لما الجهاز يظهر كـ `303a:1001`
-
-## علاقة بايثون الكمبيوتر
-
-PC Python relation
-
-`firmware/python-controller/` = منطق أوامر على الكمبيوتر (PDF / lab).
-
-الجسر الحالي = MicroPython على S3 يستقبل من USB ويمرّر ESP-NOW.
-
-الخطوة الجاية الممكنة: ربط `robodog_controller --transport serial` مع نفس الحروف `F/B/L/R/S`.
+- MicroPython الحالي: v1.29.0 SPIRAM_OCT
+- التشغيل اليدوي عبر `main.start()` عشان الـ REPL يبقى متاح
+- بايثون الكمبيوتر `firmware/python-controller/` منفصل؛ ممكن لاحقًا يرسل حروف Serial للجسر

@@ -52,9 +52,8 @@ ESPNOW_LMK = bytes(
 # Type: 16 bytes (128-bit)
 # دوره: المفتاح الأساسي اللي منه تشتق حماية الـ LMK
 # Role: primary master key for ESP-NOW encryption setup
-# مهم: لازم نفس القيمة الموجودة بملف C:
-# Important: must match C header:
-#   /home/oweidat/cyber/VERNEX-NEBORA-بدون-دوكر/firmware/espnow_lab_keys.h
+# مهم: لازم نفس القيمة عند بايثون الكاميرا/الروبوت
+# Important: camera/robot Python side must use the same PMK bytes
 ESPNOW_PMK = bytes(
     [
         0xD8,  # بايت رقم 0 من PMK / byte 0 of PMK

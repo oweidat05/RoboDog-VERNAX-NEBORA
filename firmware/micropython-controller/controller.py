@@ -12,8 +12,8 @@
 #
 # كيف رح نشبكه مع الروبوت؟
 # How do we connect it to the robot?
-#   هذا الملف = المرسل
-#   robot_CAM_final.ino = المستقبِل
+#   هذا الملف = المرسل (MicroPython)
+#   بايثون الكاميرا/الروبوت = المستقبِل
 #   الشرط: نفس المفاتيح + MAC مسموح + طول الرسالة 8
 # ============================================================
 
@@ -146,12 +146,12 @@ class Controller:
         # نبني الحمولة payload بطول 8 بايت
         # Build 8-byte payload
         # "<IB3x" معناها:
-        #   <  = little-endian (ترتيب البايتات مثل ESP32)
+        #   <  = little-endian (ترتيب بايتات ESP32)
         #   I  = unsigned int 32-bit = العداد counter
         #   B  = unsigned byte = رقم حرف الأمر
-        #   3x = 3 بايت صفر للـ padding (محاذاة مثل Arduino sizeof)
-        # ليش 8؟ لأن robot_CAM_final.ino يرفض أي طول غير sizeof(CommandMessage)
-        # Why 8? robot rejects any length other than sizeof(CommandMessage)
+        #   3x = 3 بايت صفر padding عشان الطول الكلي 8
+        # ليش 8؟ هذا عقد lab المتفق عليه بين كنترولر بايثون وكاميرا بايثون
+        # Why 8? agreed lab wire size between both Python firmwares
         payload = struct.pack("<IB3x", self.counter, ord(cmd))
 
         # نرسل للروبوت
