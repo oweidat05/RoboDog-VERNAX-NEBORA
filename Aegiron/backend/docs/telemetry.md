@@ -33,7 +33,16 @@ a letter or digit. Producers must keep it unchanged for a retry and use a new ID
 for a new message, including after a reboot (for example, include a boot ID).
 `data` must contain at least one non-null recognized measurement. Optional groups
 are `distanceSensors`, `robotBattery`, `controllerBattery`, `orientation`,
-`communication`, `ai`, and `gps`. Latitude and longitude must be supplied together.
+`communication`, `robotState`, `ai`, and `gps`. Latitude and longitude must be supplied together.
+
+`robotState.currentMode` and `robotState.temperatureC` are ESP32 observations.
+AI runtime observations supply `ai.inferenceEngine`, `ai.processingTimeMs`, and
+`ai.objectsDetected` together for one completed frame, from `ai-worker`.
+The existing inference-load measurement remains optional. See the
+[runtime telemetry contract](runtime-telemetry.md) for types, producer rules,
+shared display behavior and the Python sender. Runtime fields are nullable in
+old records and in partial messages from other producers. Telemetry record IDs
+in acknowledgements are positive integers, not UUIDs.
 
 The ESP32 collects readings from its attached sensors. Four VL53L0X sensors supply
 front/left/right/rear distances in **centimeters**; convert producer units before
@@ -57,6 +66,26 @@ Existing numeric paths remain, such as `telemetry.robotBattery.percentage` and
 `telemetry.gps.latitude`. Zero is a real measurement. A field never observed is null.
 Omitted fields and explicit null both mean "this message has no observation"; they
 are not commands to delete the last known value.
+
+For the latest response, a reading's selection time is the earlier of its original
+`observedAt` and server-assigned `receivedAt`. This caps a future-skewed device clock
+at the original receipt, allowing subsequently corrected observations to replace
+it. A late historical packet still uses its older observation time; receipt order
+alone does not make it the latest measurement. Equal selection times are resolved
+by later `receivedAt`, then greater sample `id`. The envelope uses the same ordering.
+
+For distinct accepted messages with equal observation times, these receipt/ID ties
+are deterministic; retries of the same source and `messageId` still follow the
+existing ingestion idempotency rule. Timestamps alone cannot identify a device clock
+epoch or reconstruct an arbitrarily backward-corrected clock. Such backdated values
+keep their original timing rather than being assumed newer merely upon arrival.
+
+This is an internal selection rule, not a rewrite of the stored timestamps or a
+new response field. The original times remain in the envelope and field metadata.
+History and raw/CSV records keep their original observation-time semantics. GPS
+latitude and longitude arrive together and retain their record provenance; optional
+altitude and satellite readings remain independent last-known fields with their own
+metadata rather than being fabricated for a newer coordinate pair.
 
 The response adds `telemetry.fieldMetadata` with matching paths. For example:
 

@@ -78,6 +78,40 @@
 .robot-info-value-online {
   color: #20d866;
 }
+
+.robot-info-row[data-status="online"] [data-subsystem-state],
+.robot-info-row[data-status="online"] [data-subsystem-uptime] {
+  color: #20d866;
+}
+
+.robot-info-row[data-status="degraded"] [data-subsystem-state],
+.robot-info-row[data-status="degraded"] [data-subsystem-uptime] {
+  color: #f08a2b;
+}
+
+.robot-info-row[data-status="offline"] [data-subsystem-state] {
+  color: #ef3340;
+}
+
+.robot-info-value-unavailable,
+.robot-info-row[data-status="no-data"] .robot-info-value,
+.robot-info-row [data-subsystem-uptime][data-available="false"] {
+  color: #778ba3;
+}
+.robot-info-row [data-runtime-group] {
+  min-width: 0;
+  max-width: 60%;
+  flex-shrink: 1;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.robot-info-row:has([data-runtime-group]) {
+  min-height: 34px;
+  flex-basis: auto;
+  flex-shrink: 0;
+  padding-block: 6px;
+}
+
 .robot-info-battery-value {
   display: flex;
   align-items: center;

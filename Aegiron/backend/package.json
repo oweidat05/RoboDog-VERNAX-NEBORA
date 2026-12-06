@@ -10,7 +10,14 @@
     "demo:stop": "node src/scripts/demo-sensors.js --stop",
     "test": "node --experimental-test-module-mocks --test test/*.test.js",
     "test:frontend": "node --test ../frontend/tests/*.test.cjs",
-    "test:telemetry:db": "node --test test/integration/telemetry-read.test.js"
+    "test:telemetry:db": "node --test test/integration/telemetry-read.test.js",
+    "test:detections:db": "node --experimental-test-module-mocks --test test/integration/detection-write.test.js",
+    "test:ai-sender:db": "node --experimental-test-module-mocks --test test/integration/ai-sender.test.js",
+    "test:health-monitor:db": "node --experimental-test-module-mocks --test test/integration/local-health-monitor.test.js",
+    "test:runtime-telemetry:db": "node --experimental-test-module-mocks --test test/integration/runtime-telemetry.test.js",
+    "test:slam:db": "node --experimental-test-module-mocks --test test/integration/slam-map.test.js",
+    "test:slam-sender:db": "node --experimental-test-module-mocks --test test/integration/slam-sender.test.js",
+    "test:acceptance:db": "node --experimental-test-module-mocks --test test/integration/application-acceptance.test.js"
   },
   "keywords": [],
   "author": "",
@@ -25,7 +32,8 @@
     "express": "^5.2.1",
     "express-rate-limit": "^8.7.0",
     "helmet": "^8.3.0",
-    "pg": "8.23.0"
+    "pg": "8.23.0",
+    "sharp": "0.35.5"
   },
   "devDependencies": {
     "prisma": "7.10.0"

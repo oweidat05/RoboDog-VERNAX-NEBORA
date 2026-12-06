@@ -1,3 +1,4 @@
+const installAuthRequest = require("./support/auth-request.cjs");
 const assert = require("node:assert/strict");
 const { readFileSync } = require("node:fs");
 const { join } = require("node:path");
@@ -64,6 +65,7 @@ async function loadPageGuard(pathname, user) {
     },
   });
 
+  installAuthRequest(context);
   vm.runInContext(sidebarSource, context);
   const accessResult = await context.window.AegironPageAccess.ready;
 
@@ -119,6 +121,7 @@ function loadLoginPage(mustChangePassword) {
     fetch: async () => response(200, { user: { mustChangePassword } }),
   });
 
+  installAuthRequest(context);
   vm.runInContext(loginSource, context);
   return {
     location,
@@ -194,6 +197,7 @@ function loadChangePasswordPage() {
     },
   });
 
+  installAuthRequest(context);
   vm.runInContext(changePasswordSource, context);
   return {
     submit: listeners.get("submit"),

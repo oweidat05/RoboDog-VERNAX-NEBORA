@@ -80,8 +80,47 @@ test("history formats provenance without assigning present-day freshness or fill
 
 test("a bucket without measurement observations preserves the complete null response shape", () => {
   const result = formatTelemetryReadRow(row(null));
-  const groupNames = ["orientation", "robotBattery", "controllerBattery", "communication", "ai", "gps", "distanceSensors"];
-  assert.equal(groupNames.flatMap((group) => Object.values(result[group])).length, 17);
+  const groupNames = ["orientation", "robotBattery", "controllerBattery", "communication", "ai", "robotState", "gps", "distanceSensors"];
+  assert.equal(groupNames.flatMap((group) => Object.values(result[group])).length, 22);
   assert.equal(groupNames.flatMap((group) => Object.values(result[group])).every((value) => value === null), true);
   assert.equal(groupNames.flatMap((group) => Object.values(result.fieldMetadata[group])).every((value) => value === null), true);
+});
+
+test("runtime observations preserve text, zero frame output and independent freshness", () => {
+  const result = formatTelemetryReadRow(row({
+    robotCurrentMode: observation("standby", 1, "2026-09-13T11:58:00.000Z"),
+    robotTemperatureC: observation(-5.25, 2),
+    aiInferenceEngine: observation("ONNX Runtime", 3),
+    aiProcessingTimeMs: observation(0, 3),
+    aiObjectsDetected: observation(0, 3),
+  }), { evaluatedAt: receivedAt });
+
+  assert.deepEqual(result.robotState, { currentMode: "standby", temperatureC: -5.25 });
+  assert.equal(result.fieldMetadata.robotState.currentMode.isStale, true);
+  assert.equal(result.fieldMetadata.robotState.temperatureC.isStale, false);
+  assert.equal(result.ai.inferenceEngine, "ONNX Runtime");
+  assert.equal(result.ai.processingTimeMs, 0);
+  assert.equal(result.ai.objectsDetected, 0);
+  for (const field of ["inferenceEngine", "processingTimeMs", "objectsDetected"]) {
+    assert.equal(result.fieldMetadata.ai[field].sampleId, 3);
+    assert.equal(result.fieldMetadata.ai[field].isStale, false);
+  }
+  assert.equal(result.ai.inferenceLoadPercentage, null);
+});
+
+test("history keeps declared runtime text and original frame metadata without current freshness", () => {
+  const result = formatTelemetryReadRow(row({
+    robotCurrentMode: observation("manual", 1),
+    aiInferenceEngine: observation("TensorRT", 2, "2025-01-01T00:00:00.000Z"),
+    aiProcessingTimeMs: observation(12.125, 2, "2025-01-01T00:00:00.000Z"),
+    aiObjectsDetected: observation(2, 2, "2025-01-01T00:00:00.000Z"),
+  }));
+
+  assert.equal(result.robotState.currentMode, "manual");
+  assert.equal(result.robotState.temperatureC, null);
+  assert.equal(result.ai.inferenceEngine, "TensorRT");
+  assert.equal(result.ai.processingTimeMs, 12.125);
+  assert.equal(result.ai.objectsDetected, 2);
+  assert.equal(result.fieldMetadata.ai.objectsDetected.observedAt, "2025-01-01T00:00:00.000Z");
+  assert.equal(Object.hasOwn(result.fieldMetadata.ai.inferenceEngine, "isStale"), false);
 });

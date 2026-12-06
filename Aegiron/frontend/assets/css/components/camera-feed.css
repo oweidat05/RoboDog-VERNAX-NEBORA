@@ -157,6 +157,36 @@
   align-items: center;
   gap: 6px;
   white-space: nowrap;
+  flex-wrap: wrap;
+  padding-block: 6px;
+}
+
+.camera-feed-media[hidden] { display: none; }
+.camera-panel:not([data-stream-state="active"]) .camera-live-dot,
+.camera-panel:not([data-stream-state="active"]) .camera-feed-online-dot {
+  background-color: #778ba3;
+  box-shadow: none;
+}
+.camera-action-button:disabled { opacity: 0.4; cursor: default; }
+
+.camera-reload-button {
+  border: 1px solid rgba(72, 105, 143, 0.6);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--color-text-primary);
+  padding: 4px 6px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.camera-reload-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.camera-reload-button:focus-visible {
+  outline: 2px solid #20b8e5;
+  outline-offset: 2px;
 }
 
 .camera-feed-online-dot {

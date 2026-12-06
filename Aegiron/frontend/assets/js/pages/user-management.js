@@ -5,29 +5,243 @@ const ALLOWED_CREATE_ROLES = Object.freeze([
 ]);
 const USER_TABLE_COLUMN_COUNT = 7;
 let authenticatedRootUserId = "";
+let usersListGeneration = 0;
+let usersListController;
+const uncertainUsernames = new Set();
+const pendingUserWrites = new Set();
+const uncertainUserWrites = new Set();
 
-document.addEventListener("DOMContentLoaded", async () => {
+function beginUserWrite(userId) {
+  pendingUserWrites.add(userId);
+  // A list snapshot taken before this write must not repaint its result.
+  usersListGeneration++;
+  usersListController?.abort();
+  const refresh = document.getElementById("refresh-users-button");
+  if (refresh) refresh.disabled = true;
+}
+
+function finishUserWrite(userId) {
+  pendingUserWrites.delete(userId);
+  const refresh = document.getElementById("refresh-users-button");
+  if (refresh) refresh.disabled = pendingUserWrites.size > 0;
+}
+
+// A restored document must acquire a current principal before using cached UI.
+let userManagementEpoch = 0;
+let userManagementActive = true;
+let userManagementInitialized = false;
+let userManagementPrincipal = "";
+let pendingCreateUsername = "";
+let credentialDialogGeneration = 0;
+const userManagementControllers = new Set();
+
+function isCurrentUserManagement(epoch) {
+  return userManagementActive && epoch === userManagementEpoch;
+}
+
+function invalidateUserManagement() {
+  userManagementActive = false;
+  userManagementEpoch++;
+  authenticatedRootUserId = "";
+  usersListGeneration++;
+  usersListController?.abort();
+  usersListController = undefined;
+  // Cancellation cannot establish whether a server-side write completed.
+  if (pendingCreateUsername) uncertainUsernames.add(pendingCreateUsername);
+  pendingCreateUsername = "";
+  for (const id of pendingUserWrites) uncertainUserWrites.add(id);
+  pendingUserWrites.clear();
+  for (const controller of userManagementControllers) controller.abort();
+  userManagementControllers.clear();
+  for (const entry of userDialogs) entry.observer.disconnect();
+  userDialogs.length = 0;
+  updateUserDialogBackground();
+  for (const id of ["create-user-modal", "reset-password-modal"]) {
+    const modal = document.getElementById(id);
+    if (!modal) continue;
+    modal.hidden = true;
+    modal.setAttribute("aria-hidden", "true");
+  }
+  const modal = document.getElementById("create-user-modal");
+  const form = document.getElementById("create-user-form");
+  if (modal && form) clearCreateUserState(modal, form);
+  const resetModal = document.getElementById("reset-password-modal");
+  if (resetModal) clearResetPasswordState(resetModal);
+  document.getElementById("users-table-body")?.replaceChildren();
+  for (const id of ["users-count-badge", "user-management-feedback"]) {
+    const element = document.getElementById(id);
+    if (element) element.textContent = "";
+  }
+  const feedback = document.getElementById("user-management-feedback");
+  if (feedback) feedback.hidden = true;
+  const refresh = document.getElementById("refresh-users-button");
+  if (refresh) refresh.disabled = true;
+  if (document.activeElement?.closest?.("#create-user-modal, #reset-password-modal")) {
+    document.activeElement.blur();
+  }
+}
+
+function acceptUserManagementAccess(access) {
+  if (!access?.allowed || !access.user?.id || access.user.role !== "ROOT"
+      || access.user.mustChangePassword === true) return;
+  if (userManagementActive && userManagementInitialized
+      && authenticatedRootUserId === access.user.id) return;
+  if (userManagementPrincipal && userManagementPrincipal !== access.user.id) {
+    uncertainUsernames.clear();
+    uncertainUserWrites.clear();
+  }
+  userManagementPrincipal = access.user.id;
+  authenticatedRootUserId = access.user.id;
+  userManagementActive = true;
   const host = window.location.hostname || "127.0.0.1";
-
-  try {
-    const pageAccess = window.AegironPageAccess;
-    if (!pageAccess?.ready) {
-      window.location.replace("index.html");
-      return;
-    }
-
-    const accessResult = await pageAccess.ready;
-    if (!accessResult.allowed || !accessResult.user) {
-      return;
-    }
-
-    authenticatedRootUserId = accessResult.user.id || "";
+  if (!userManagementInitialized) {
     setupCreateUserModal(host);
     setupResetPasswordModal();
     setupUserStatusActions(host);
-    await loadUsersList(host);
+    document.getElementById("refresh-users-button")?.addEventListener("click", () => {
+      if (userManagementActive) void loadUsersList(host);
+    });
+    userManagementInitialized = true;
+  }
+  void loadUsersList(host);
+}
+
+document.addEventListener("aegiron:page-access", (event) => {
+  if (event.detail?.state === "allowed") {
+    acceptUserManagementAccess({ allowed: true, user: event.detail.user });
+  } else {
+    invalidateUserManagement();
+  }
+});
+window.addEventListener?.("pagehide", invalidateUserManagement);
+
+document.addEventListener("DOMContentLoaded", async () => {
+  const access = window.AegironPageAccess;
+  if (!access?.ready) { window.location.replace("index.html"); return; }
+  const check = access.ready;
+  const epoch = userManagementEpoch;
+  try {
+    const result = await check;
+    if (check !== access.ready || epoch !== userManagementEpoch) return;
+    acceptUserManagementAccess(result);
   } catch (_error) {
+    if (epoch !== userManagementEpoch) return;
+    invalidateUserManagement();
     window.location.replace("index.html");
+  }
+});
+
+function userManagementResponseAllowed(response, rejectionMessage) {
+  if (response.status !== 401 && response.status !== 403) return true;
+  const principal = userManagementPrincipal;
+  invalidateUserManagement();
+  const check = window.AegironPageAccess?.recheck();
+  // A definite action denial remains useful only to the same revalidated ROOT.
+  if (response.status === 403 && rejectionMessage && check) {
+    void check.then((access) => {
+      if (check !== window.AegironPageAccess.ready || !userManagementActive
+          || !access.allowed || access.user?.id !== principal
+          || authenticatedRootUserId !== principal) return;
+      showUserManagementFeedback(rejectionMessage, "error");
+    });
+  }
+  return false;
+}
+
+// Reset may finish while Create is open. Only the top dialog is interactive.
+const userDialogs = [];
+let inertBackground = [];
+
+function activeUserDialog() {
+  return userDialogs.at(-1);
+}
+
+function updateUserDialogBackground() {
+  for (const element of inertBackground) element.inert = false;
+  inertBackground = [];
+
+  for (let branch = activeUserDialog()?.modal; branch && branch !== document.body; branch = branch.parentElement) {
+    for (const sibling of branch.parentElement.children) {
+      if (sibling !== branch && !sibling.inert) {
+        sibling.inert = true;
+        inertBackground.push(sibling);
+      }
+    }
+  }
+  document.body.classList.toggle("modal-open", userDialogs.length > 0);
+}
+
+function userDialogTabStops(dialog) {
+  return Array.from(dialog.querySelectorAll("button, input, select, textarea, a[href], [tabindex]"))
+    .filter((element) => element.tabIndex >= 0 && !element.matches(":disabled")
+      && !element.closest("[hidden], [inert]") && element.getClientRects().length > 0
+      && getComputedStyle(element).visibility === "visible");
+}
+
+function openUserDialog(modal, trigger, initialFocus, dismiss) {
+  const openEntry = userDialogs.find((entry) => entry.modal === modal);
+  if (openEntry) {
+    openEntry.trigger = trigger;
+    return;
+  }
+  const dialog = modal.querySelector('[role="dialog"]');
+  const observer = new MutationObserver(() => {
+    if (activeUserDialog()?.modal === modal && !dialog.contains(document.activeElement)) {
+      (userDialogTabStops(dialog)[0] || dialog).focus();
+    }
+  });
+
+  modal.hidden = false;
+  modal.setAttribute("aria-hidden", "false");
+  userDialogs.push({ modal, dialog, trigger, dismiss, observer });
+  updateUserDialogBackground();
+  (initialFocus || dialog).focus();
+  observer.observe(dialog, { childList: true, subtree: true, attributes: true,
+    attributeFilter: ["hidden", "disabled", "tabindex"] });
+}
+
+function closeUserDialog(modal) {
+  const active = activeUserDialog();
+  if (active?.modal !== modal) return;
+  active.observer.disconnect();
+  userDialogs.pop();
+  modal.hidden = true;
+  modal.setAttribute("aria-hidden", "true");
+  updateUserDialogBackground();
+
+  const next = activeUserDialog();
+  const trigger = active.trigger;
+  if (trigger?.isConnected && !trigger.matches(":disabled")) trigger.focus();
+  if (next) {
+    if (!next.dialog.contains(document.activeElement)) {
+      (userDialogTabStops(next.dialog)[0] || next.dialog).focus();
+    }
+  } else if (document.activeElement !== trigger) {
+    const openButton = document.getElementById("open-create-user-button");
+    openButton?.focus();
+    if (document.activeElement !== openButton) {
+      document.querySelector(".users-table-scroll")?.focus();
+    }
+  }
+}
+
+document.addEventListener("keydown", (event) => {
+  const active = activeUserDialog();
+  if (!active) return;
+  if (event.key === "Escape") {
+    event.preventDefault();
+    active.dismiss();
+    return;
+  }
+  if (event.key !== "Tab") return;
+
+  const stops = userDialogTabStops(active.dialog);
+  const first = stops[0];
+  const last = stops.at(-1);
+  const focused = document.activeElement;
+  if (!stops.includes(focused) || (event.shiftKey ? focused === first : focused === last)) {
+    event.preventDefault();
+    ((event.shiftKey ? last : first) || active.dialog).focus();
   }
 });
 
@@ -51,30 +265,15 @@ function setupCreateUserModal(host) {
       return;
     }
 
-    const previouslyFocusedElement = modal._previouslyFocusedElement;
-    modal.hidden = true;
-    modal.setAttribute("aria-hidden", "true");
-    document.body.classList.remove("modal-open");
+    if (activeUserDialog()?.modal !== modal) return;
+    closeUserDialog(modal);
     clearCreateUserState(modal, form);
-
-    if (
-      previouslyFocusedElement &&
-      typeof previouslyFocusedElement.focus === "function"
-    ) {
-      previouslyFocusedElement.focus();
-    }
-    modal._previouslyFocusedElement = null;
   };
 
   const openModal = () => {
-    modal._previouslyFocusedElement = document.activeElement;
-    modal.hidden = false;
-    modal.setAttribute("aria-hidden", "false");
-    document.body.classList.add("modal-open");
     clearCreateUserState(modal, form);
-
     const usernameInput = document.getElementById("create-user-username");
-    usernameInput?.focus();
+    openUserDialog(modal, openButton, usernameInput, closeModal);
   };
 
   openButton.addEventListener("click", openModal);
@@ -83,18 +282,13 @@ function setupCreateUserModal(host) {
   successCloseButton?.addEventListener("click", closeModal);
   backdrop?.addEventListener("click", closeModal);
 
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !modal.hidden) {
-      closeModal();
-    }
-  });
-
   form.addEventListener("submit", (event) => {
     handleCreateUserSubmit(event, host, modal, form);
   });
 }
 
 function clearCreateUserState(modal, form) {
+  credentialDialogGeneration++;
   form.reset();
   form.dataset.submitting = "false";
 
@@ -160,16 +354,29 @@ async function handleCreateUserSubmit(event, host, modal, form) {
     return;
   }
 
+  const usernameKey = values.username.toLowerCase();
+  if (uncertainUsernames.has(usernameKey)) {
+    showCreateUserError("Creation of this username is unconfirmed. Refresh users to verify it; do not submit it again. A deliberate password reset may be needed if the account exists.");
+    return;
+  }
+
+  if (!userManagementActive) return;
+  const epoch = userManagementEpoch;
+  const controller = new window.AbortController();
+  userManagementControllers.add(controller);
+  pendingCreateUsername = usernameKey;
+  let result;
   clearCreateUserError();
   setCreateUserSubmitting(modal, form, true);
 
   try {
-    const response = await fetch(`http://${host}:3000/api/auth/users`, {
+    result = await window.aegironAuthRequest.requestJson(`http://${host}:3000/api/auth/users`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
       },
       credentials: "include",
+      signal: controller.signal,
       body: JSON.stringify({
         username: values.username,
         displayName: values.displayName,
@@ -177,11 +384,15 @@ async function handleCreateUserSubmit(event, host, modal, form) {
       }),
     });
 
-    const data = await response.json().catch(() => ({}));
+    const { response, data } = result;
+    if (!isCurrentUserManagement(epoch)) return;
+    if (response.status === 401 || response.status === 403) pendingCreateUsername = "";
+    if (!userManagementResponseAllowed(response, window.aegironAuthRequest.errorMessage(data, "This action is not permitted."))) return;
+    if (response.status >= 500) throw Object.assign(new Error("Unconfirmed creation"), { outcomeUnknown: true });
     if (!response.ok) {
       showCreateUserError(
-        data?.error?.message ||
-          "User could not be created. Please review the details and try again.",
+        window.aegironAuthRequest.errorMessage(data,
+          "User could not be created. Please review the details and try again."),
       );
       setCreateUserSubmitting(modal, form, false);
       return;
@@ -192,18 +403,26 @@ async function handleCreateUserSubmit(event, host, modal, form) {
       typeof data.temporaryPassword !== "string" ||
       data.temporaryPassword.length === 0
     ) {
-      showCreateUserError("The server returned an incomplete user creation result.");
-      setCreateUserSubmitting(modal, form, false);
-      return;
+      throw Object.assign(new Error("Incomplete creation result"), { outcomeUnknown: true });
     }
 
-    await loadUsersList(host);
     showCreateUserSuccess(modal, form, data.user, data.temporaryPassword);
-  } catch (_error) {
+    delete data.temporaryPassword;
+    void loadUsersList(host);
+  } catch (error) {
+    if (!isCurrentUserManagement(epoch)) return;
+    if (error?.outcomeUnknown) uncertainUsernames.add(usernameKey);
     showCreateUserError(
-      "Cannot connect to the server. Please try again when the backend is available.",
+      error?.outcomeUnknown
+        ? "Creation could not be confirmed. Refresh users to check whether the account exists. This username will not be submitted again on this page; a deliberate password reset may be needed."
+        : "Cannot connect to the server. Check the connection and refresh users.",
     );
     setCreateUserSubmitting(modal, form, false);
+  } finally {
+    if (result?.data) delete result.data.temporaryPassword;
+    result = undefined;
+    userManagementControllers.delete(controller);
+    if (isCurrentUserManagement(epoch)) pendingCreateUsername = "";
   }
 }
 
@@ -253,6 +472,8 @@ function validateCreateUser(values) {
 
 function setCreateUserSubmitting(modal, form, isSubmitting) {
   form.dataset.submitting = String(isSubmitting);
+  const dialog = modal.querySelector('[role="dialog"]');
+  if (isSubmitting && activeUserDialog()?.modal === modal) dialog.focus();
   const submitButton = document.getElementById("create-user-submit-button");
   const fields = form.querySelector("[data-create-user-fields]");
 
@@ -269,6 +490,7 @@ function setCreateUserSubmitting(modal, form, isSubmitting) {
     .forEach((button) => {
       button.disabled = isSubmitting;
     });
+  if (!isSubmitting && document.activeElement === dialog) submitButton?.focus();
 }
 
 function showCreateUserSuccess(modal, form, user, temporaryPassword) {
@@ -318,29 +540,35 @@ function clearCreateUserError() {
 }
 
 async function loadUsersList(host) {
+  if (!userManagementActive || pendingUserWrites.size > 0) return;
   const tableBody = document.getElementById("users-table-body");
   const countBadge = document.getElementById("users-count-badge");
   if (!tableBody) return;
+  const generation = ++usersListGeneration;
+  usersListController?.abort();
+  const controller = new window.AbortController();
+  usersListController = controller;
+  const refreshButton = document.getElementById("refresh-users-button");
+  if (refreshButton) refreshButton.disabled = true;
 
   try {
-    const res = await fetch(`http://${host}:3000/api/auth/users`, {
+    const { response: res, data } = await window.aegironAuthRequest.requestJson(`http://${host}:3000/api/auth/users`, {
       method: "GET",
       credentials: "include",
+      signal: controller.signal,
     });
+    if (generation !== usersListGeneration || !userManagementActive
+        || !userManagementResponseAllowed(res)) return;
 
     if (!res.ok) {
-      const errData = await res.json().catch(() => ({}));
-      tableBody.innerHTML = `
-        <tr>
-          <td colspan="${USER_TABLE_COLUMN_COUNT}" class="user-table-empty">
-            Failed to load users: ${errData.error?.message || res.statusText}
-          </td>
-        </tr>
-      `;
+      const message = data?.error?.message;
+      const detail = typeof message === "string" && message.trim()
+        ? message
+        : res.statusText || `Request failed (${res.status}).`;
+      renderUsersTableMessage(tableBody, `Failed to load users: ${detail}`);
       return;
     }
 
-    const data = await res.json();
     const users = data.users || [];
 
     if (countBadge) {
@@ -375,11 +603,12 @@ async function loadUsersList(host) {
         : "user-status-disabled";
       const isCurrentRoot = user.id === authenticatedRootUserId;
       const actionLabel = isActive ? "Disable" : "Enable";
-      const actionDisabled = isCurrentRoot && isActive;
+      const writeBlocked = pendingUserWrites.has(user.id) || uncertainUserWrites.has(user.id);
+      const actionDisabled = (isCurrentRoot && isActive) || writeBlocked;
       const actionTitle = actionDisabled
         ? "You cannot disable your own account."
         : `${actionLabel} ${user.username || "user"}`;
-      const resetDisabled = isCurrentRoot;
+      const resetDisabled = isCurrentRoot || writeBlocked;
       const resetTitle = resetDisabled
         ? "You cannot reset your own password."
         : `Reset password for ${user.username || "user"}`;
@@ -421,15 +650,21 @@ async function loadUsersList(host) {
       `;
     }).join("");
   } catch (err) {
-    console.error("Error loading users list:", err);
-    tableBody.innerHTML = `
-      <tr>
-        <td colspan="${USER_TABLE_COLUMN_COUNT}" class="user-table-empty">
-          Network or server error while fetching users list.
-        </td>
-      </tr>
-    `;
+    if (generation !== usersListGeneration || err?.name === "AbortError") return;
+    renderUsersTableMessage(tableBody, "The user list could not be loaded. Check the connection and select Refresh users.");
+  } finally {
+    if (generation === usersListGeneration && refreshButton) refreshButton.disabled = false;
   }
+}
+
+function renderUsersTableMessage(tableBody, message) {
+  const row = document.createElement("tr");
+  const cell = document.createElement("td");
+  cell.colSpan = USER_TABLE_COLUMN_COUNT;
+  cell.className = "user-table-empty";
+  cell.textContent = message;
+  row.appendChild(cell);
+  tableBody.replaceChildren(row);
 }
 
 function setupUserStatusActions(host) {
@@ -473,19 +708,9 @@ function setupResetPasswordModal() {
 
   modal.dataset.bound = "true";
   const closeModal = () => {
-    const previouslyFocusedElement = modal._previouslyFocusedElement;
-    modal.hidden = true;
-    modal.setAttribute("aria-hidden", "true");
-    document.body.classList.remove("modal-open");
+    if (activeUserDialog()?.modal !== modal) return;
+    closeUserDialog(modal);
     clearResetPasswordState(modal);
-
-    if (
-      previouslyFocusedElement &&
-      typeof previouslyFocusedElement.focus === "function"
-    ) {
-      previouslyFocusedElement.focus();
-    }
-    modal._previouslyFocusedElement = null;
   };
 
   modal
@@ -497,15 +722,10 @@ function setupResetPasswordModal() {
   modal
     .querySelector("#reset-password-copy-button")
     ?.addEventListener("click", copyResetPassword);
-
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !modal.hidden) {
-      closeModal();
-    }
-  });
 }
 
 function clearResetPasswordState(modal) {
+  credentialDialogGeneration++;
   const username = modal.querySelector("#reset-user-username");
   const temporaryPassword = modal.querySelector(
     "#reset-user-temporary-password",
@@ -522,7 +742,7 @@ function clearResetPasswordState(modal) {
   if (copyFeedback) copyFeedback.textContent = "";
 }
 
-function showResetPasswordSuccess(user, temporaryPassword) {
+function showResetPasswordSuccess(user, temporaryPassword, trigger) {
   const modal = document.getElementById("reset-password-modal");
   if (!modal) return;
 
@@ -531,23 +751,22 @@ function showResetPasswordSuccess(user, temporaryPassword) {
     "#reset-user-temporary-password",
   );
 
-  modal._previouslyFocusedElement = document.activeElement;
   clearResetPasswordState(modal);
   if (username) username.textContent = user.username || "—";
   if (temporaryPasswordOutput) {
     temporaryPasswordOutput.textContent = temporaryPassword;
   }
-  modal.hidden = false;
-  modal.setAttribute("aria-hidden", "false");
-  document.body.classList.add("modal-open");
-  modal.querySelector("[data-reset-password-close]")?.focus();
+  const closeButton = modal.querySelector("[data-reset-password-close]");
+  openUserDialog(modal, trigger, closeButton, () => closeButton?.click());
 }
 
 async function copyResetPassword() {
   const temporaryPasswordOutput = document.getElementById(
     "reset-user-temporary-password",
   );
-  const temporaryPassword = temporaryPasswordOutput?.textContent;
+  let temporaryPassword = temporaryPasswordOutput?.textContent;
+  const epoch = userManagementEpoch;
+  const dialogGeneration = credentialDialogGeneration;
   const copyFeedback = document.getElementById("reset-password-copy-feedback");
 
   if (!temporaryPassword || !temporaryPasswordOutput) return;
@@ -556,12 +775,17 @@ async function copyResetPassword() {
 
   if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
     try {
-      await navigator.clipboard.writeText(temporaryPassword);
+      const copying = navigator.clipboard.writeText(temporaryPassword);
+      temporaryPassword = "";
+      await copying;
       copied = true;
     } catch (_error) {
       copied = false;
     }
   }
+
+  temporaryPassword = "";
+  if (!isCurrentUserManagement(epoch) || dialogGeneration !== credentialDialogGeneration) return;
 
   if (!copied) {
     const selection = window.getSelection();
@@ -585,6 +809,11 @@ async function copyResetPassword() {
 }
 
 async function handleResetPassword(host, button) {
+  const userId = button.dataset.userId;
+  if (!userManagementActive) return;
+  const epoch = userManagementEpoch;
+  const controller = new window.AbortController();
+  if (pendingUserWrites.has(userId) || uncertainUserWrites.has(userId)) return;
   if (
     !window.confirm("Are you sure you want to reset this user's password?")
   ) {
@@ -592,7 +821,8 @@ async function handleResetPassword(host, button) {
   }
 
   const row = button.closest("tr");
-  const userId = button.dataset.userId;
+  userManagementControllers.add(controller);
+  beginUserWrite(userId);
   let resetCompleted = false;
 
   row?.querySelectorAll("button").forEach((actionButton) => {
@@ -601,19 +831,25 @@ async function handleResetPassword(host, button) {
   button.textContent = "Resetting...";
   row?.setAttribute("aria-busy", "true");
 
+  let result;
   try {
-    const response = await fetch(
+    result = await window.aegironAuthRequest.requestJson(
       `http://${host}:3000/api/auth/users/${encodeURIComponent(userId)}/reset-password`,
       {
         method: "POST",
         credentials: "include",
+        signal: controller.signal,
       },
     );
-    const data = await response.json().catch(() => ({}));
+    const { response, data } = result;
+    if (!isCurrentUserManagement(epoch)) return;
+    if (response.status === 401 || response.status === 403) pendingUserWrites.delete(userId);
+    if (!userManagementResponseAllowed(response, window.aegironAuthRequest.errorMessage(data, "This action is not permitted."))) return;
+    if (response.status >= 500) throw Object.assign(new Error("Unconfirmed reset"), { outcomeUnknown: true });
 
     if (!response.ok) {
       showUserManagementFeedback(
-        data?.error?.message || "Password reset could not be completed.",
+        window.aegironAuthRequest.errorMessage(data, "Password reset could not be completed."),
         "error",
       );
       return;
@@ -625,30 +861,37 @@ async function handleResetPassword(host, button) {
       typeof data.temporaryPassword !== "string" ||
       data.temporaryPassword.length === 0
     ) {
-      showUserManagementFeedback(
-        "The server returned an incomplete password reset result.",
-        "error",
-      );
-      return;
+      throw Object.assign(new Error("Incomplete reset result"), { outcomeUnknown: true });
     }
 
-    showResetPasswordSuccess(data.user, data.temporaryPassword);
+    showResetPasswordSuccess(data.user, data.temporaryPassword, button);
     showUserManagementFeedback(
       data.message || "Password reset successfully.",
       "success",
     );
     resetCompleted = true;
-  } catch (_error) {
+  } catch (error) {
+    if (!isCurrentUserManagement(epoch)) return;
+    if (error?.outcomeUnknown) uncertainUserWrites.add(userId);
     showUserManagementFeedback(
-      "Cannot connect to the server. Please try again when the backend is available.",
+      error?.outcomeUnknown
+        ? "Password reset could not be confirmed. Do not repeat it: the generated password may have been lost with the response. Refresh users and reconcile this account before reloading for a deliberate new change."
+        : "Cannot connect to the server. Check the connection and refresh users.",
       "error",
     );
   } finally {
+    if (result?.data) delete result.data.temporaryPassword;
+    result = undefined;
+    userManagementControllers.delete(controller);
+    if (!isCurrentUserManagement(epoch)) return;
+    finishUserWrite(userId);
     row?.removeAttribute("aria-busy");
     restoreUserActionButtons(row);
     if (resetCompleted) {
       button.textContent = "Reset Password";
     }
+    // A read-only refresh can replace this row while its write is pending.
+    if (row?.isConnected === false) await loadUsersList(host);
   }
 }
 
@@ -657,20 +900,28 @@ function restoreUserActionButtons(row) {
 
   const statusButton = row.querySelector("[data-user-status-action]");
   const resetButton = row.querySelector("[data-user-reset-action]");
+  const userId = resetButton?.dataset.userId || statusButton?.dataset.userId;
+  const writeBlocked = pendingUserWrites.has(userId) || uncertainUserWrites.has(userId);
   if (statusButton) {
     statusButton.disabled =
-      statusButton.dataset.userActive === "true" &&
-      statusButton.dataset.userId === authenticatedRootUserId;
+      writeBlocked || (statusButton.dataset.userActive === "true" &&
+      statusButton.dataset.userId === authenticatedRootUserId);
   }
   if (resetButton) {
-    resetButton.disabled = resetButton.dataset.userId === authenticatedRootUserId;
-    resetButton.textContent = "Reset Password";
+    resetButton.disabled = writeBlocked || resetButton.dataset.userId === authenticatedRootUserId;
+    resetButton.textContent = uncertainUserWrites.has(userId) ? "Result Unconfirmed" : "Reset Password";
   }
 }
 
 async function updateUserStatus(host, button, requestedIsActive) {
   const row = button.closest("tr");
   const userId = button.dataset.userId;
+  if (!userManagementActive) return;
+  const epoch = userManagementEpoch;
+  const controller = new window.AbortController();
+  if (pendingUserWrites.has(userId) || uncertainUserWrites.has(userId)) return;
+  userManagementControllers.add(controller);
+  beginUserWrite(userId);
   const originalIsActive = button.dataset.userActive === "true";
   let statusUpdated = false;
 
@@ -678,8 +929,9 @@ async function updateUserStatus(host, button, requestedIsActive) {
   button.textContent = requestedIsActive ? "Enabling..." : "Disabling...";
   row?.setAttribute("aria-busy", "true");
 
+  let result;
   try {
-    const response = await fetch(
+    result = await window.aegironAuthRequest.requestJson(
       `http://${host}:3000/api/auth/users/${encodeURIComponent(userId)}/status`,
       {
         method: "PATCH",
@@ -687,25 +939,26 @@ async function updateUserStatus(host, button, requestedIsActive) {
           "Content-Type": "application/json",
         },
         credentials: "include",
+        signal: controller.signal,
         body: JSON.stringify({ isActive: requestedIsActive }),
       },
     );
-    const data = await response.json().catch(() => ({}));
+    const { response, data } = result;
+    if (!isCurrentUserManagement(epoch)) return;
+    if (response.status === 401 || response.status === 403) pendingUserWrites.delete(userId);
+    if (!userManagementResponseAllowed(response, window.aegironAuthRequest.errorMessage(data, "This action is not permitted."))) return;
+    if (response.status >= 500) throw Object.assign(new Error("Unconfirmed status change"), { outcomeUnknown: true });
 
     if (!response.ok) {
       showUserManagementFeedback(
-        data?.error?.message || "User status could not be updated.",
+        window.aegironAuthRequest.errorMessage(data, "User status could not be updated."),
         "error",
       );
       return;
     }
 
     if (typeof data?.user?.isActive !== "boolean") {
-      showUserManagementFeedback(
-        "The server returned an incomplete status update.",
-        "error",
-      );
-      return;
+      throw Object.assign(new Error("Incomplete status result"), { outcomeUnknown: true });
     }
 
     applyUserStatusToRow(row, button, data.user.isActive);
@@ -717,18 +970,29 @@ async function updateUserStatus(host, button, requestedIsActive) {
       "success",
     );
     statusUpdated = true;
-  } catch (_error) {
+  } catch (error) {
+    if (!isCurrentUserManagement(epoch)) return;
+    if (error?.outcomeUnknown) uncertainUserWrites.add(userId);
     showUserManagementFeedback(
-      "Cannot connect to the server. Please try again when the backend is available.",
+      error?.outcomeUnknown
+        ? "The account change could not be confirmed. Refresh users to verify the current status before reloading for a deliberate new change."
+        : "Cannot connect to the server. Check the connection and refresh users.",
       "error",
     );
   } finally {
+    if (result?.data) delete result.data.temporaryPassword;
+    result = undefined;
+    userManagementControllers.delete(controller);
+    if (!isCurrentUserManagement(epoch)) return;
+    finishUserWrite(userId);
     row?.removeAttribute("aria-busy");
     if (!statusUpdated) {
-      button.disabled = false;
+      button.disabled = uncertainUserWrites.has(userId);
       button.dataset.userActive = String(originalIsActive);
       button.textContent = originalIsActive ? "Disable" : "Enable";
     }
+    restoreUserActionButtons(row);
+    if (row?.isConnected === false) await loadUsersList(host);
   }
 }
 

@@ -225,6 +225,7 @@ export async function authenticateSession(sessionToken) {
   }
   return {
     sessionId: session.id,
+    sessionTokenHash: tokenHash,
     sessionExpiresAt: session.expiresAt,
     user: serializeUser(session.user),
   };
@@ -247,6 +248,24 @@ export async function revokeSession(sessionId) {
   });
 
   return result.count === 1;
+}
+
+function usernameTakenError() {
+  return Object.assign(new Error("Username is already taken."), {
+    status: 409,
+    code: "USERNAME_TAKEN",
+  });
+}
+
+function isUsernameConflict(error) {
+  if (error?.code !== "P2002") return false;
+  const target = error.meta?.target;
+  const fields = Array.isArray(target)
+    ? target
+    : error.meta?.driverAdapterError?.cause?.constraint?.fields;
+  const index = error.meta?.driverAdapterError?.cause?.constraint?.index;
+  return (Array.isArray(fields) && fields.length === 1 && fields[0] === "username")
+    || target === "users_username_key" || index === "users_username_key";
 }
 
 export async function createUser(userData) {
@@ -301,24 +320,28 @@ export async function createUser(userData) {
   });
 
   if (existingUser) {
-    const error = new Error("Username is already taken.");
-    error.status = 409;
-    throw error;
+    throw usernameTakenError();
   }
 
   const tempPassword = generateTemporaryPassword();
   const tempPasswordHash = await hashPassword(tempPassword);
 
-  const newUser = await prisma.user.create({
-    data: {
-      username: normalizedUsername,
-      displayName: normalizedDisplayName,
-      passwordHash: tempPasswordHash,
-      role: requestedRole,
-      isActive: true,
-      mustChangePassword: true,
-    },
-  });
+  let newUser;
+  try {
+    newUser = await prisma.user.create({
+      data: {
+        username: normalizedUsername,
+        displayName: normalizedDisplayName,
+        passwordHash: tempPasswordHash,
+        role: requestedRole,
+        isActive: true,
+        mustChangePassword: true,
+      },
+    });
+  } catch (error) {
+    if (isUsernameConflict(error)) throw usernameTakenError();
+    throw error;
+  }
 
   return {
     user: serializeUser(newUser),
@@ -345,7 +368,7 @@ export async function updateUserStatus(userId, statusData, actingUserId) {
   }
 
   const requestedIsActive = statusData.isActive;
-  if (!requestedIsActive && userId === actingUserId) {
+  if (!requestedIsActive && userId.toLowerCase() === actingUserId?.toLowerCase()) {
     const error = new Error("You cannot disable your own ROOT account.");
     error.status = 400;
     error.code = "SELF_DISABLE_NOT_ALLOWED";
@@ -407,7 +430,7 @@ export async function resetUserPassword(userId, actingUserId) {
     throw error;
   }
 
-  if (userId === actingUserId) {
+  if (userId.toLowerCase() === actingUserId?.toLowerCase()) {
     const error = new Error("You cannot reset your own ROOT password.");
     error.status = 400;
     error.code = "SELF_RESET_NOT_ALLOWED";
@@ -467,9 +490,9 @@ export async function resetUserPassword(userId, actingUserId) {
   };
 }
 
-export async function changePassword(userId, passwordData) {
-  if (typeof userId !== "string" || userId.length === 0) {
-    const error = new Error("User ID is required.");
+export async function changePassword(userId, passwordData, authentication) {
+  if (typeof userId !== "string" || !USER_ID_PATTERN.test(userId)) {
+    const error = new Error("User ID is invalid.");
     error.status = 400;
     throw error;
   }
@@ -481,6 +504,16 @@ export async function changePassword(userId, passwordData) {
   }
 
   const { currentPassword, newPassword, confirmPassword } = passwordData;
+
+  if (
+    typeof currentPassword !== "string" ||
+    currentPassword.length < 10 ||
+    currentPassword.length > 128
+  ) {
+    const error = new Error("Current password is required and must have a valid length.");
+    error.status = 400;
+    throw error;
+  }
 
   if (typeof newPassword !== "string" || typeof confirmPassword !== "string") {
     const error = new Error("New password and confirm password must be strings.");
@@ -500,6 +533,18 @@ export async function changePassword(userId, passwordData) {
     throw error;
   }
 
+  if (
+    !authentication ||
+    typeof authentication.sessionId !== "string" ||
+    !USER_ID_PATTERN.test(authentication.sessionId) ||
+    typeof authentication.sessionTokenHash !== "string" ||
+    !/^[a-f0-9]{64}$/.test(authentication.sessionTokenHash)
+  ) {
+    const error = new Error("Authentication required.");
+    error.status = 401;
+    throw error;
+  }
+
   const user = await prisma.user.findUnique({
     where: { id: userId },
   });
@@ -510,29 +555,90 @@ export async function changePassword(userId, passwordData) {
     throw error;
   }
 
-  if (typeof currentPassword === "string" && currentPassword.length > 0) {
-    const isCurrentValid = await verifyPassword(currentPassword, user.passwordHash);
-    if (!isCurrentValid) {
-      const error = new Error("Current password is incorrect.");
-      error.status = 400;
-      throw error;
-    }
+  const isCurrentValid = await verifyPassword(currentPassword, user.passwordHash);
+  if (!isCurrentValid) {
+    const error = new Error("Current password is incorrect.");
+    error.status = 400;
+    throw error;
   }
 
   const newPasswordHash = await hashPassword(newPassword);
+  const sessionToken = createSessionToken();
+  const tokenHash = hashSessionToken(sessionToken);
 
-  const updatedUser = await prisma.user.update({
-    where: { id: user.id },
-    data: {
-      passwordHash: newPasswordHash,
-      mustChangePassword: false,
+  return prisma.$transaction(
+    async (tx) => {
+      // Match login's lock order so a reset or disable cannot be overwritten.
+      await tx.$queryRaw`
+        SELECT "id" FROM "public"."users"
+        WHERE "id" = ${user.id}::uuid
+        FOR UPDATE
+      `;
+      const currentUser = await tx.user.findUnique({
+        where: { id: user.id },
+      });
+      if (
+        !currentUser ||
+        !currentUser.isActive ||
+        currentUser.passwordHash !== user.passwordHash
+      ) {
+        const error = new Error("Account credentials changed. Please sign in again.");
+        error.status = 401;
+        throw error;
+      }
+
+      await tx.$queryRaw`
+        SELECT "id" FROM "public"."auth_sessions"
+        WHERE "id" = ${authentication.sessionId}::uuid
+          AND "user_id" = ${user.id}::uuid
+        FOR UPDATE
+      `;
+      const session = await tx.authSession.findUnique({
+        where: { id: authentication.sessionId },
+      });
+      const checkedAt = new Date();
+      if (
+        !session ||
+        session.userId !== user.id ||
+        session.tokenHash !== authentication.sessionTokenHash ||
+        session.revokedAt !== null ||
+        session.expiresAt <= checkedAt
+      ) {
+        const error = new Error("Session is no longer valid. Please sign in again.");
+        error.status = 401;
+        throw error;
+      }
+
+      const updatedUser = await tx.user.update({
+        where: { id: user.id },
+        data: {
+          passwordHash: newPasswordHash,
+          mustChangePassword: false,
+        },
+      });
+      // Keep the ID stable so an in-flight logout still revokes this session.
+      await tx.authSession.update({
+        where: { id: session.id },
+        data: { tokenHash },
+      });
+      await tx.authSession.updateMany({
+        where: {
+          userId: user.id,
+          id: { not: session.id },
+          revokedAt: null,
+        },
+        data: { revokedAt: checkedAt },
+      });
+
+      return {
+        user: serializeUser(updatedUser),
+        message: "Password changed successfully.",
+        sessionToken,
+        sessionExpiresAt: session.expiresAt,
+      };
     },
-  });
-
-  return {
-    user: serializeUser(updatedUser),
-    message: "Password changed successfully.",
-  };
+    { isolationLevel: "ReadCommitted" },
+  );
 }
 
 export async function listUsers() {

@@ -29,6 +29,7 @@ const DEFAULT_TELEMETRY_PAGE_SIZE = 50;
 const MAX_TELEMETRY_PAGE_SIZE = 100;
 const MAX_TELEMETRY_FUTURE_CLOCK_SKEW_MS = 5 * 60 * 1000;
 const POSTGRES_SMALLINT_MAX = 32_767;
+const POSTGRES_INTEGER_MAX = 2_147_483_647;
 const MAX_BATTERY_VOLTAGE_V = 999.999;
 const MIN_ORIENTATION_DEG = -9_999.999;
 const MAX_ORIENTATION_DEG = 9_999.999;
@@ -45,6 +46,8 @@ const TELEMETRY_DECIMAL_FIELDS = [
   "yawDeg",
   "communicationQualityPct",
   "aiInferenceLoadPct",
+  "robotTemperatureC",
+  "aiProcessingTimeMs",
   "latitude",
   "longitude",
   "altitudeM",
@@ -160,6 +163,20 @@ function parseOptionalObject(value, fieldName) {
 
   return value;
 }
+function parseOptionalText(value, fieldName, maximumLength) {
+  if (value === undefined || value === null) return null;
+  if (
+    typeof value !== "string" ||
+    !value.trim() ||
+    value.trim().length > maximumLength ||
+    /[\u0000-\u001f\u007f]/.test(value)
+  ) {
+    const error = new Error(`${fieldName} must be a non-empty string of at most ${maximumLength} characters.`);
+    error.status = 400;
+    throw error;
+  }
+  return value.trim();
+}
 function areDatesEqual(firstDate, secondDate) {
   return firstDate.getTime() === secondDate.getTime();
 }
@@ -182,6 +199,9 @@ function telemetrySamplesHaveSameMeasurements(
     ) &&
     existingSample.gpsSatelliteCount ===
       requestedSample.gpsSatelliteCount &&
+    existingSample.robotCurrentMode === requestedSample.robotCurrentMode &&
+    existingSample.aiInferenceEngine === requestedSample.aiInferenceEngine &&
+    existingSample.aiObjectsDetected === requestedSample.aiObjectsDetected &&
     TELEMETRY_DECIMAL_FIELDS.every((fieldName) =>
       areNullableDecimalsEqual(
         existingSample[fieldName],
@@ -236,6 +256,13 @@ function formatTelemetrySample(sample) {
     },
     ai: {
       inferenceLoadPercentage: decimalToNumber(sample.aiInferenceLoadPct),
+      inferenceEngine: sample.aiInferenceEngine,
+      processingTimeMs: decimalToNumber(sample.aiProcessingTimeMs),
+      objectsDetected: sample.aiObjectsDetected,
+    },
+    robotState: {
+      currentMode: sample.robotCurrentMode,
+      temperatureC: decimalToNumber(sample.robotTemperatureC),
     },
     gps: {
   latitude: decimalToNumber(sample.latitude),
@@ -649,6 +676,36 @@ const aiInferenceLoadPct = parseOptionalDecimal(
   0,
   100,
 );
+const robotState = parseOptionalObject(data.robotState, "data.robotState");
+const robotCurrentMode = parseOptionalText(robotState.currentMode, "robotState.currentMode", 50);
+const robotTemperatureC = parseOptionalDecimal(
+  robotState.temperatureC, "robotState.temperatureC", 2, -273.15, 9999.99,
+);
+if ((robotCurrentMode !== null || robotTemperatureC !== null) && source !== "esp32") {
+  const error = new Error("Robot state measurements require the esp32 telemetry source.");
+  error.status = 400;
+  throw error;
+}
+const aiInferenceEngine = parseOptionalText(ai.inferenceEngine, "ai.inferenceEngine", 100);
+const aiProcessingTimeMs = parseOptionalDecimal(
+  ai.processingTimeMs, "ai.processingTimeMs", 3, 0, 9_999_999.999,
+);
+const aiObjectsDetected = parseOptionalInteger(
+  ai.objectsDetected, "ai.objectsDetected", 0, POSTGRES_INTEGER_MAX,
+);
+const frameMeasurements = [aiInferenceEngine, aiProcessingTimeMs, aiObjectsDetected];
+if (frameMeasurements.some((value) => value !== null)) {
+  if (source !== "ai-worker") {
+    const error = new Error("AI frame measurements require the ai-worker telemetry source.");
+    error.status = 400;
+    throw error;
+  }
+  if (frameMeasurements.some((value) => value === null)) {
+    const error = new Error("ai.inferenceEngine, ai.processingTimeMs and ai.objectsDetected must be provided together.");
+    error.status = 400;
+    throw error;
+  }
+}
 const gps = parseOptionalObject(
   data.gps,
   "data.gps",
@@ -704,6 +761,11 @@ const measurementValues = [
   yawDeg,
   communicationQualityPct,
   aiInferenceLoadPct,
+  robotCurrentMode,
+  robotTemperatureC,
+  aiInferenceEngine,
+  aiProcessingTimeMs,
+  aiObjectsDetected,
   latitude,
   longitude,
   altitudeM,
@@ -740,6 +802,11 @@ const telemetryData = {
   yawDeg,
   communicationQualityPct,
   aiInferenceLoadPct,
+  robotCurrentMode,
+  robotTemperatureC,
+  aiInferenceEngine,
+  aiProcessingTimeMs,
+  aiObjectsDetected,
   latitude,
   longitude,
   altitudeM,

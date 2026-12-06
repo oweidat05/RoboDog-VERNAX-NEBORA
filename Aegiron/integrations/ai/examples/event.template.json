@@ -1,0 +1,17 @@
+{
+  "robotId": "00000000-0000-4000-8000-000000000001",
+  "detection": {
+    "cameraId": "00000000-0000-4000-8000-000000000002",
+    "model": { "name": "REPLACE_WITH_REAL_MODEL", "version": "REPLACE_WITH_REAL_VERSION" },
+    "objectType": "REPLACE_WITH_DETECTED_CLASS",
+    "confidence": 0.89,
+    "severity": "caution",
+    "detectedAt": "REPLACE_WITH_DETECTION_TIME_RFC3339"
+  },
+  "snapshot": {
+    "imagePath": "REPLACE_WITH_ACTUAL_FRAME.jpg",
+    "mimeType": "image/jpeg",
+    "capturedAt": "REPLACE_WITH_FRAME_TIME_RFC3339",
+    "boundingBox": { "x": 0.25, "y": 0.125, "width": 0.5, "height": 0.75 }
+  }
+}

@@ -15,6 +15,8 @@ const DECIMAL_FIELDS = [
   "yawDeg",
   "communicationQualityPct",
   "aiInferenceLoadPct",
+  "robotTemperatureC",
+  "aiProcessingTimeMs",
   "latitude",
   "longitude",
   "altitudeM",
@@ -28,6 +30,9 @@ function sample(id, ageMs, overrides = {}) {
   return {
     ...Object.fromEntries(DECIMAL_FIELDS.map((field) => [field, null])),
     gpsSatelliteCount: null,
+    robotCurrentMode: null,
+    aiInferenceEngine: null,
+    aiObjectsDetected: null,
     id,
     robotId: ROBOT_ID,
     observedAt: new Date(NOW - ageMs),
@@ -486,6 +491,114 @@ test("telemetry service freezes page membership and serializes snapshot creation
       assert.equal(database.transactions.at(-1).committed, false);
     },
   );
+
+  await t.test("runtime messages preserve normalized values, zero frame output and retry conflicts", async () => {
+    database = createDatabase();
+    const observedAt = new Date(NOW - 1000).toISOString();
+    const robotPayload = {
+      source: "esp32", messageId: "robot-state-1", observedAt,
+      data: { robotState: { currentMode: " manual ", temperatureC: 43.124 } },
+    };
+    const aiPayload = {
+      source: "ai-worker", messageId: "frame-1", observedAt,
+      data: { ai: { inferenceEngine: " ONNX Runtime ", processingTimeMs: 0.0004, objectsDetected: 0 } },
+    };
+    const robot = await createRobotTelemetrySample(ROBOT_ID, robotPayload);
+    const frame = await createRobotTelemetrySample(ROBOT_ID, aiPayload);
+    assert.deepEqual(robot.telemetry.robotState, { currentMode: "manual", temperatureC: 43.12 });
+    assert.deepEqual(frame.telemetry.ai, {
+      inferenceLoadPercentage: null, inferenceEngine: "ONNX Runtime", processingTimeMs: 0, objectsDetected: 0,
+    });
+    assert.deepEqual(frame.telemetry.robotState, { currentMode: null, temperatureC: null });
+    assert.equal(robot.telemetry.ai.inferenceEngine, null);
+
+    const robotRetry = await createRobotTelemetrySample(ROBOT_ID, {
+      ...robotPayload, data: { robotState: { currentMode: "manual", temperatureC: 43.12 } },
+    });
+    const frameRetry = await createRobotTelemetrySample(ROBOT_ID, {
+      ...aiPayload, data: { ai: { inferenceEngine: "ONNX Runtime", processingTimeMs: 0, objectsDetected: 0 } },
+    });
+    assert.equal(robotRetry.wasCreated, false);
+    assert.equal(frameRetry.wasCreated, false);
+    assert.deepEqual(robotRetry.telemetry, robot.telemetry);
+    assert.deepEqual(frameRetry.telemetry, frame.telemetry);
+
+    for (const change of [{ currentMode: "autonomous" }, { temperatureC: 43.13 }]) {
+      await assert.rejects(createRobotTelemetrySample(ROBOT_ID, {
+        ...robotPayload, data: { robotState: { ...robotPayload.data.robotState, ...change } },
+      }), { status: 409 });
+    }
+    for (const change of [{ inferenceEngine: "TensorRT" }, { processingTimeMs: 0.001 }, { objectsDetected: 1 }]) {
+      await assert.rejects(createRobotTelemetrySample(ROBOT_ID, {
+        ...aiPayload, data: { ai: { ...aiPayload.data.ai, ...change } },
+      }), { status: 409 });
+    }
+    assert.equal(database.rows.length, 2);
+    const page = await getRobotTelemetrySamples(ROBOT_ID);
+    assert.deepEqual(page.samples.map(({ robotState, ai }) => ({ robotState, ai })), [
+      { robotState: frame.telemetry.robotState, ai: frame.telemetry.ai },
+      { robotState: robot.telemetry.robotState, ai: robot.telemetry.ai },
+    ]);
+  });
+
+  await t.test("runtime input rejects wrong producers, partial frames and invalid values before persistence", async () => {
+    database = createDatabase();
+    const envelope = { messageId: "validation-1", observedAt: new Date(NOW - 1000).toISOString() };
+    const frame = { inferenceEngine: "ONNX Runtime", processingTimeMs: 0, objectsDetected: 0 };
+    const invalidPayloads = [
+      ...["slam-laptop", "ai-worker"].map(source => ({ source, data: { robotState: { currentMode: "manual" } } })),
+      ...["slam-laptop", "ai-worker"].map(source => ({ source, data: { robotState: { temperatureC: 0 } } })),
+      ...["esp32", "slam-laptop"].map(source => ({ source, data: { ai: frame } })),
+      ...["inferenceEngine", "processingTimeMs", "objectsDetected"].flatMap(field => {
+        const missing = { ...frame }; delete missing[field];
+        return [{ source: "ai-worker", data: { ai: missing } }, { source: "ai-worker", data: { ai: { ...frame, [field]: null } } }];
+      }),
+      ...["", "  ", 1, "x".repeat(51), "manual\n"].map(currentMode => ({ source: "esp32", data: { robotState: { currentMode } } })),
+      ...[-273.151, 10_000, NaN, Infinity, "43"].map(temperatureC => ({ source: "esp32", data: { robotState: { temperatureC } } })),
+      ...["", "  ", 1, "x".repeat(101), "engine\n"].map(inferenceEngine => ({ source: "ai-worker", data: { ai: { ...frame, inferenceEngine } } })),
+      ...[-0.001, 10_000_000, NaN, Infinity, "0"].map(processingTimeMs => ({ source: "ai-worker", data: { ai: { ...frame, processingTimeMs } } })),
+      ...[-1, 0.5, 2_147_483_648, NaN, Infinity, "0", false].map(objectsDetected => ({ source: "ai-worker", data: { ai: { ...frame, objectsDetected } } })),
+      { source: "esp32", data: { robotState: [] } },
+      { source: "esp32", data: { robotState: { currentMode: null, temperatureC: null } } },
+      { source: "ai-worker", data: { ai: { inferenceEngine: null, processingTimeMs: null, objectsDetected: null } } },
+    ];
+    for (const payload of invalidPayloads) {
+      await assert.rejects(createRobotTelemetrySample(ROBOT_ID, { ...envelope, ...payload }), { status: 400 });
+    }
+    assert.equal(database.transactions.length, 0);
+    assert.equal(database.rows.length, 0);
+  });
+
+  await t.test("runtime bounds and nullable fields preserve legacy source behavior", async () => {
+    database = createDatabase();
+    const envelope = { observedAt: new Date(NOW - 1000).toISOString() };
+    const mode = "m".repeat(50), engine = "e".repeat(100);
+    for (const [index, temperatureC] of [-273.15, 0, 9999.99].entries()) {
+      const result = await createRobotTelemetrySample(ROBOT_ID, {
+        ...envelope, source: "esp32", messageId: `temperature-bound-${index}`,
+        data: { robotState: { currentMode: mode, temperatureC } },
+      });
+      assert.equal(result.telemetry.robotState.currentMode, mode);
+      assert.equal(result.telemetry.robotState.temperatureC, temperatureC);
+    }
+    const upper = await createRobotTelemetrySample(ROBOT_ID, {
+      ...envelope, source: "ai-worker", messageId: "frame-upper-bounds",
+      data: { ai: { inferenceEngine: engine, processingTimeMs: 9_999_999.999, objectsDetected: 2_147_483_647 } },
+    });
+    assert.equal(upper.telemetry.ai.inferenceEngine, engine);
+    assert.equal(upper.telemetry.ai.processingTimeMs, 9_999_999.999);
+    assert.equal(upper.telemetry.ai.objectsDetected, 2_147_483_647);
+    for (const source of ["esp32", "slam-laptop", "ai-worker"]) {
+      const result = await createRobotTelemetrySample(ROBOT_ID, {
+        ...envelope, source, messageId: `legacy-load-${source}`,
+        data: { robotState: { currentMode: null, temperatureC: null }, ai: {
+          inferenceLoadPercentage: 0, inferenceEngine: null, processingTimeMs: null, objectsDetected: null,
+        } },
+      });
+      assert.equal(result.telemetry.ai.inferenceLoadPercentage, 0);
+      assert.equal(result.telemetry.ai.objectsDetected, null);
+    }
+  });
 
   await t.test("message identities allow independent sources and same-time readings", async () => {
     database = createDatabase();

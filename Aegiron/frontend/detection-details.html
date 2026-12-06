@@ -30,18 +30,20 @@
     <link rel="stylesheet" href="assets/css/components/progress-ring.css" />
     <link rel="stylesheet" href="assets/css/pages/detection-details.css" />
 
+    <script src="assets/js/shared/auth-request.js" defer></script>
     <script src="assets/js/components/sidebar.js" defer></script>
 
     <script src="assets/js/components/component-loader.js" defer></script>
 
     <script src="assets/js/components/live-datetime.js" defer></script>
 
-    <script src="assets/js/pages/detection-details.js" defer></script>
-    <script src="assets/js/components/camera-feed.js" defer></script>
     <script src="assets/js/api/robot-api.js" defer></script>
     <script src="assets/js/shared/reading-utils.js" defer></script>
     <script src="assets/js/data/robot-data.js" defer></script>
+    <script src="assets/js/data/alert-data.js" defer></script>
+    <script src="assets/js/components/alert-widgets.js" defer></script>
     <script src="assets/js/components/system-meta.js" defer></script>
+    <script src="assets/js/pages/detection-details.js" defer></script>
   </head>
 
   <body data-page-access-state="checking">
@@ -88,632 +90,91 @@
             data-component-name="system-meta"
           ></div>
         </header>
-        <section
-          class="panel detection-alert-strip"
-          aria-label="Selected alert information"
-        >
+        <div class="detection-load-status" role="status" aria-live="polite" data-detail-message>Loading alert details…</div>
+        <button class="detection-refresh-button" type="button" data-detail-refresh disabled>Refresh details</button>
+        <section class="panel detection-alert-strip" aria-label="Selected alert information">
           <div class="detection-alert-identity">
-            <span class="detection-alert-warning" aria-hidden="true">
-              <svg viewBox="0 0 24 24">
-                <path d="M12 3L22 21H2Z"></path>
-
-                <path d="M12 9V14"></path>
-
-                <circle cx="12" cy="17.5" r="0.8"></circle>
-              </svg>
-            </span>
-
-            <p class="detection-alert-id">
-              <span>ALERT ID:</span>
-
-              <strong data-detection-alert-id> Loading... </strong>
-            </p>
-
-            <span
-              class="alert-status-badge detection-alert-status"
-              data-review-status="unverified"
-            >
-              Unverified
-            </span>
+            <p class="detection-alert-id"><span>ALERT ID:</span> <strong data-detail="alert-id">—</strong></p>
+            <span class="alert-status-badge detection-alert-status" data-detail="status">—</span>
           </div>
-
-          <p class="detection-alert-generated">
-            <span>Alert Generated:</span>
-
-            <time datetime="2025-05-20T14:32:10" data-alert-generated>
-              2025-05-20 14:32:10
-            </time>
-          </p>
+          <p class="detection-alert-generated">Alert created: <span data-detail="created-at">—</span></p>
         </section>
         <section class="detection-details-grid">
           <div class="detection-details-visual-column">
-            <section
-              class="panel camera-panel detection-snapshot-panel"
-              aria-labelledby="detection-snapshot-title"
-            >
-              <header class="panel-header">
-                <h2 class="panel-title" id="detection-snapshot-title">
-                  Detection Snapshot
-                </h2>
-
-                <button
-                  class="camera-fullscreen-button"
-                  type="button"
-                  aria-label="Enter fullscreen"
-                  data-camera-fullscreen
-                >
-                  <img
-                    class="camera-fullscreen-icon"
-                    src="assets/icons/dashboard/fullscreen.svg"
-                    alt=""
-                    width="18"
-                    height="18"
-                  />
-                </button>
-              </header>
-
-              <div
-                class="camera-feed-stage detection-snapshot-stage"
-                data-snapshot-stage
-              >
-                <p class="camera-feed-empty">Detection snapshot unavailable</p>
-              </div>
-
-              <footer class="camera-feed-footer">
-                <div class="camera-feed-meta">
-                  <span>CAM 01</span>
-
-                  <span
-                    class="camera-feed-online-dot"
-                    aria-hidden="true"
-                  ></span>
-
-                  <span>1080p</span>
-
-                  <span class="camera-feed-separator" aria-hidden="true"></span>
-
-                  <span>30 FPS</span>
+            <section class="panel camera-panel detection-snapshot-panel" aria-labelledby="detection-snapshot-title">
+              <header class="panel-header"><h2 class="panel-title" id="detection-snapshot-title">Detection Snapshot</h2></header>
+              <div class="camera-feed-stage detection-snapshot-stage">
+                <p class="camera-feed-empty" role="status" aria-live="polite" data-detail="media-message">No snapshot loaded</p>
+                <div class="detection-snapshot-frame" data-snapshot-frame hidden>
+                  <img class="detection-snapshot-image" data-snapshot-image alt="" />
+                  <div class="detection-snapshot-box" data-snapshot-box role="img" hidden><span data-snapshot-label></span></div>
                 </div>
-
-                <time
-                  class="camera-feed-timestamp"
-                  datetime="2025-05-20T14:32:10"
-                  data-detection-timestamp
-                >
-                  2025-05-20 14:32:10
-                </time>
-              </footer>
-            </section>
-            <section
-              class="panel detection-timeline-panel"
-              aria-labelledby="detection-timeline-title"
-            >
-              <header class="panel-header">
-                <h2 class="panel-title" id="detection-timeline-title">
-                  Detection Timeline
-
-                  <span class="detection-timeline-range"> (±10s) </span>
-                </h2>
-              </header>
-
-              <div class="detection-timeline-body">
-                <button
-                  class="detection-timeline-arrow"
-                  type="button"
-                  aria-label="Previous detection frames"
-                  data-timeline-previous
-                >
-                  ‹
-                </button>
-
-                <ol class="detection-timeline-list">
-                  <li class="detection-timeline-item">
-                    <button
-                      class="detection-timeline-frame"
-                      type="button"
-                      aria-pressed="false"
-                      data-frame-offset="-10"
-                    >
-                      <span
-                        class="detection-timeline-preview"
-                        aria-hidden="true"
-                      ></span>
-
-                      <time datetime="2025-05-20T14:32:00"> 14:32:00 </time>
-                    </button>
-                  </li>
-
-                  <li class="detection-timeline-item">
-                    <button
-                      class="detection-timeline-frame"
-                      type="button"
-                      aria-pressed="false"
-                      data-frame-offset="-5"
-                    >
-                      <span
-                        class="detection-timeline-preview"
-                        aria-hidden="true"
-                      ></span>
-
-                      <time datetime="2025-05-20T14:32:05"> 14:32:05 </time>
-                    </button>
-                  </li>
-
-                  <li class="detection-timeline-item">
-                    <button
-                      class="detection-timeline-frame"
-                      type="button"
-                      aria-pressed="true"
-                      data-frame-offset="0"
-                    >
-                      <span
-                        class="detection-timeline-preview"
-                        aria-hidden="true"
-                      ></span>
-
-                      <time datetime="2025-05-20T14:32:10"> 14:32:10 </time>
-                    </button>
-                  </li>
-
-                  <li class="detection-timeline-item">
-                    <button
-                      class="detection-timeline-frame"
-                      type="button"
-                      aria-pressed="false"
-                      data-frame-offset="5"
-                    >
-                      <span
-                        class="detection-timeline-preview"
-                        aria-hidden="true"
-                      ></span>
-
-                      <time datetime="2025-05-20T14:32:15"> 14:32:15 </time>
-                    </button>
-                  </li>
-
-                  <li class="detection-timeline-item">
-                    <button
-                      class="detection-timeline-frame"
-                      type="button"
-                      aria-pressed="false"
-                      data-frame-offset="10"
-                    >
-                      <span
-                        class="detection-timeline-preview"
-                        aria-hidden="true"
-                      ></span>
-
-                      <time datetime="2025-05-20T14:32:20"> 14:32:20 </time>
-                    </button>
-                  </li>
-                </ol>
-
-                <button
-                  class="detection-timeline-arrow"
-                  type="button"
-                  aria-label="Next detection frames"
-                  data-timeline-next
-                >
-                  ›
-                </button>
               </div>
+              <p class="detection-snapshot-caption" data-snapshot-caption></p>
+              <footer class="camera-feed-footer"><span data-detail="media-info">—</span></footer>
+            </section>
+            <section class="panel" aria-labelledby="detection-event-title">
+              <header class="panel-header"><h2 class="panel-title" id="detection-event-title">Recorded Event</h2></header>
+              <p class="detection-record-note">This page shows the saved detection. The robot's current position and live camera feed are separate from this event.</p>
+              <a class="detection-map-link" data-detail-map hidden target="_blank" rel="noopener noreferrer">Open recorded location in Google Maps ↗</a>
             </section>
           </div>
           <div class="detection-details-information-column">
-            <section
-              class="panel detection-information-panel"
-              aria-labelledby="detection-information-title"
-            >
-              <header class="panel-header">
-                <h2 class="panel-title" id="detection-information-title">
-                  Detection Information
-                </h2>
-              </header>
-
+            <section class="panel detection-information-panel" aria-labelledby="detection-information-title">
+              <header class="panel-header"><h2 class="panel-title" id="detection-information-title">Detection Information</h2></header>
               <dl class="robot-info-list detection-information-list">
-                <div class="robot-info-row">
-                  <dt class="robot-info-label">
-                    <img
-                      class="robot-info-icon"
-                      src="assets/icons/dashboard/system-summary.svg"
-                      alt=""
-                    />
-
-                    <span>Detection ID</span>
-                  </dt>
-
-                  <dd class="robot-info-value" data-detection-record-id>
-                    DTC-2025-05-20-142310
-                  </dd>
-                </div>
-
-                <div class="robot-info-row">
-                  <dt class="robot-info-label">
-                    <img
-                      class="robot-info-icon"
-                      src="assets/icons/dashboard/clock.svg"
-                      alt=""
-                    />
-
-                    <span>Timestamp</span>
-                  </dt>
-
-                  <dd class="robot-info-value">
-                    <time
-                      datetime="2025-05-20T14:32:10"
-                      data-detection-timestamp
-                    >
-                      2025-05-20 14:32:10
-                    </time>
-                  </dd>
-                </div>
-
-                <div class="robot-info-row">
-                  <dt class="robot-info-label">
-                    <img
-                      class="robot-info-icon"
-                      src="assets/icons/dashboard/obstacle.svg"
-                      alt=""
-                    />
-
-                    <span>Object Type</span>
-                  </dt>
-
-                  <dd class="robot-info-value">Person</dd>
-                </div>
-
-                <div class="robot-info-row">
-                  <dt class="robot-info-label">
-                    <img
-                      class="robot-info-icon"
-                      src="assets/icons/dashboard/orientation.svg"
-                      alt=""
-                    />
-
-                    <span>Confidence Score</span>
-                  </dt>
-
-                  <dd class="robot-info-value detection-confidence-value">
-                    89%
-                  </dd>
-                </div>
-
-                <div class="robot-info-row">
-                  <dt class="robot-info-label">
-                    <img
-                      class="robot-info-icon"
-                      src="assets/icons/dashboard/ai-worker.svg"
-                      alt=""
-                    />
-
-                    <span>AI Model</span>
-                  </dt>
-
-                  <dd class="robot-info-value">Person-Detection-v2</dd>
-                </div>
-
-                <div class="robot-info-row">
-                  <dt class="robot-info-label">
-                    <img
-                      class="robot-info-icon"
-                      src="assets/icons/dashboard/storage.svg"
-                      alt=""
-                    />
-
-                    <span>Model Version</span>
-                  </dt>
-
-                  <dd class="robot-info-value">v2.3.1</dd>
-                </div>
-
-                <div class="robot-info-row">
-                  <dt class="robot-info-label">
-                    <img
-                      class="robot-info-icon"
-                      src="assets/icons/dashboard/camera.svg"
-                      alt=""
-                    />
-
-                    <span>Camera ID</span>
-                  </dt>
-
-                  <dd class="robot-info-value">CAM-01 (Main Corridor)</dd>
-                </div>
-
-                <div class="robot-info-row">
-                  <dt class="robot-info-label">
-                    <img
-                      class="robot-info-icon"
-                      src="assets/images/logo/aegiron-brand-mark.png"
-                      alt=""
-                    />
-
-                    <span>Robot ID</span>
-                  </dt>
-
-                  <dd class="robot-info-value">AEGIRON-01</dd>
-                </div>
-
-                <div class="robot-info-row">
-                  <dt class="robot-info-label">
-                    <img
-                      class="robot-info-icon"
-                      src="assets/icons/dashboard/warning.svg"
-                      alt=""
-                    />
-
-                    <span>Review Status</span>
-                  </dt>
-
-                  <dd class="robot-info-value">
-                    <span
-                      class="alert-status-badge detection-alert-status"
-                      data-review-status="unverified"
-                    >
-                      Unverified
-                    </span>
-                  </dd>
-                </div>
-
-                <div class="robot-info-row">
-                  <dt class="robot-info-label">
-                    <img
-                      class="robot-info-icon"
-                      src="assets/icons/dashboard/location.svg"
-                      alt=""
-                    />
-
-                    <span>Location (GPS)</span>
-                  </dt>
-
-                  <dd class="robot-info-value">31.953921° N, 35.910583° E</dd>
-                </div>
-
-                <div class="robot-info-row">
-                  <dt class="robot-info-label">
-                    <img
-                      class="robot-info-icon"
-                      src="assets/icons/dashboard/orientation.svg"
-                      alt=""
-                    />
-
-                    <span>Altitude</span>
-                  </dt>
-
-                  <dd class="robot-info-value">12 m</dd>
-                </div>
-
-                <div class="robot-info-row">
-                  <dt class="robot-info-label">
-                    <img
-                      class="robot-info-icon"
-                      src="assets/icons/dashboard/signal.svg"
-                      alt=""
-                    />
-
-                    <span>Source</span>
-                  </dt>
-
-                  <dd class="robot-info-value">Live Inference</dd>
-                </div>
+                <div class="robot-info-row"><dt class="robot-info-label">Detection ID</dt><dd class="robot-info-value" data-detail="record-id">—</dd></div>
+                <div class="robot-info-row"><dt class="robot-info-label">Detected at</dt><dd class="robot-info-value" data-detail="detected-at">—</dd></div>
+                <div class="robot-info-row"><dt class="robot-info-label">Received at</dt><dd class="robot-info-value" data-detail="received-at">—</dd></div>
+                <div class="robot-info-row"><dt class="robot-info-label">Object type</dt><dd class="robot-info-value" data-detail="object">—</dd></div>
+                <div class="robot-info-row"><dt class="robot-info-label">Model confidence</dt><dd class="robot-info-value" data-detail="confidence">—</dd></div>
+                <div class="robot-info-row"><dt class="robot-info-label">AI model</dt><dd class="robot-info-value" data-detail="model">—</dd></div>
+                <div class="robot-info-row"><dt class="robot-info-label">Model version</dt><dd class="robot-info-value" data-detail="version">—</dd></div>
+                <div class="robot-info-row"><dt class="robot-info-label">Camera</dt><dd class="robot-info-value" data-detail="camera">—</dd></div>
+                <div class="robot-info-row"><dt class="robot-info-label">Robot</dt><dd class="robot-info-value" data-detail="robot">—</dd></div>
+                <div class="robot-info-row"><dt class="robot-info-label">Recorded GPS</dt><dd class="robot-info-value" data-detail="gps">—</dd></div>
+                <div class="robot-info-row"><dt class="robot-info-label">GPS observed at</dt><dd class="robot-info-value" data-detail="gps-at">—</dd></div>
+                <div class="robot-info-row"><dt class="robot-info-label">Altitude</dt><dd class="robot-info-value" data-detail="altitude">—</dd></div>
               </dl>
             </section>
           </div>
           <div class="detection-details-review-column">
-            <section
-              class="latest-alert-panel detection-summary-panel"
-              aria-labelledby="detection-summary-title"
-            >
-              <header class="latest-alert-header">
-                <img
-                  class="latest-alert-header-icon"
-                  src="assets/icons/dashboard/warning.svg"
-                  alt=""
-                  width="18"
-                  height="18"
-                />
-
-                <h2 class="latest-alert-title" id="detection-summary-title">
-                  Alert Summary
-                </h2>
-              </header>
-
+            <section class="latest-alert-panel detection-summary-panel" data-detail-summary data-severity="none" aria-labelledby="detection-summary-title">
+              <header class="latest-alert-header"><h2 class="latest-alert-title" id="detection-summary-title">Alert Summary</h2></header>
               <div class="detection-summary-content">
-                <div
-                  class="detection-confidence-meter"
-                  role="meter"
-                  aria-label="Detection confidence"
-                  aria-valuemin="0"
-                  aria-valuemax="100"
-                  aria-valuenow="89"
-                  style="--confidence-value: 89%"
-                >
-                  <div class="detection-confidence-meter-center">
-                    <strong>89%</strong>
-
-                    <span>Confidence</span>
-                  </div>
+                <div class="detection-confidence-meter" data-detail-meter style="--confidence-value: 0%">
+                  <div class="detection-confidence-meter-center"><strong data-detail="confidence">—</strong><span>Model confidence</span></div>
                 </div>
-
-                <h3 class="detection-risk-title">High Risk Detection</h3>
-
-                <p class="detection-risk-description">
-                  Human verification required
-                </p>
-
+                <h3 class="detection-risk-title" data-detail="object">—</h3>
                 <dl class="detection-summary-list">
-                  <div class="detection-summary-row">
-                    <dt>Object Type</dt>
-
-                    <dd>Person</dd>
-                  </div>
-
-                  <div class="detection-summary-row">
-                    <dt>Risk Level</dt>
-
-                    <dd>
-                      <span class="detection-risk-badge"> High </span>
-                    </dd>
-                  </div>
-
-                  <div class="detection-summary-row">
-                    <dt>Environment</dt>
-
-                    <dd>Indoor</dd>
-                  </div>
-
-                  <div class="detection-summary-row">
-                    <dt>Lighting</dt>
-
-                    <dd>Normal</dd>
-                  </div>
-
-                  <div class="detection-summary-row">
-                    <dt>Weather</dt>
-
-                    <dd>N/A</dd>
-                  </div>
+                  <div class="detection-summary-row"><dt>Reported severity</dt><dd data-detail="severity">—</dd></div>
+                  <div class="detection-summary-row"><dt>Review status</dt><dd data-detail="status">—</dd></div>
                 </dl>
               </div>
             </section>
-            <section
-              class="panel reviewer-notes-panel"
-              aria-labelledby="reviewer-notes-title"
-            >
-              <header class="panel-header">
-                <h2 class="panel-title" id="reviewer-notes-title">
-                  Reviewer Notes
-                </h2>
-              </header>
-
+            <section class="panel reviewer-notes-panel" aria-labelledby="reviewer-notes-title">
+              <header class="panel-header"><h2 class="panel-title" id="reviewer-notes-title">Latest Review</h2></header>
               <div class="reviewer-notes-body">
-                <div class="reviewer-textarea-wrapper">
-                  <textarea
-                    id="reviewer-notes"
-                    name="reviewerNotes"
-                    rows="4"
-                    maxlength="500"
-                    aria-label="Reviewer notes"
-                    data-reviewer-notes
-                  >
-Suspect seen in restricted corridor.
-No authorization record found.
-Possible security breach near the east access doors.</textarea
-                  >
-
-                  <output
-                    class="reviewer-character-count"
-                    for="reviewer-notes"
-                    data-reviewer-character-count
-                  >
-                    120 / 500
-                  </output>
-                </div>
-
-                <div class="reviewer-tags-field">
-                  <span class="reviewer-tags-label"> Add Tags </span>
-
-                  <div class="reviewer-tags-control">
-                    <ul class="reviewer-tags-list" data-reviewer-tags>
-                      <li class="reviewer-tag">
-                        <span>Unauthorized Access</span>
-
-                        <button
-                          type="button"
-                          aria-label="Remove Unauthorized Access tag"
-                        >
-                          ×
-                        </button>
-                      </li>
-
-                      <li class="reviewer-tag">
-                        <span>Restricted Area</span>
-
-                        <button
-                          type="button"
-                          aria-label="Remove Restricted Area tag"
-                        >
-                          ×
-                        </button>
-                      </li>
-                    </ul>
-
-                    <button
-                      class="reviewer-tags-menu-button"
-                      type="button"
-                      aria-label="Open available tags"
-                      aria-expanded="false"
-                      data-reviewer-tags-menu
-                    >
-                      ⌄
-                    </button>
+                <p data-detail="review-info">—</p><p class="detection-review-notes" data-detail="review-notes">—</p>
+                <p data-detail="tags">—</p>
+                <p class="detection-review-status" data-review-status>Load this alert to see available review actions.</p>
+                <p class="detection-review-notice" role="status" aria-live="polite" data-review-notice></p>
+                <button class="detection-refresh-button detection-review-start" type="button" data-review-start hidden disabled>Start review</button>
+                <div class="detection-review-editor" data-review-editor hidden>
+                  <label for="review-notes-input" data-review-label>Review notes</label>
+                  <div class="reviewer-textarea-wrapper">
+                    <textarea id="review-notes-input" data-review-input maxlength="500" rows="5" aria-describedby="review-notes-count" disabled></textarea>
+                    <span class="reviewer-character-count" id="review-notes-count" data-review-count>0 / 500</span>
+                  </div>
+                  <p class="detection-review-help" data-review-help>Save notes while reviewing, or complete the review with a decision. A completed review cannot be reopened.</p>
+                  <div class="detection-review-buttons">
+                    <button class="detection-refresh-button" type="button" data-review-save disabled>Save notes</button>
+                    <button class="detection-refresh-button detection-review-verify" type="button" data-review-verify disabled>Verify alert</button>
+                    <button class="detection-refresh-button detection-review-false" type="button" data-review-false disabled>Mark false positive</button>
                   </div>
                 </div>
               </div>
             </section>
-          </div>
-        </section>
-        <section
-          class="panel detection-review-actions"
-          aria-labelledby="detection-review-actions-title"
-        >
-          <div class="detection-review-actions-copy">
-            <h2
-              class="detection-review-actions-title"
-              id="detection-review-actions-title"
-            >
-              Review Actions
-            </h2>
-
-            <p class="detection-review-actions-description">
-              Please verify this detection to help improve AI accuracy.
-            </p>
-          </div>
-
-          <div class="detection-review-actions-controls">
-            <button
-              class="detection-review-action-button"
-              data-review-action="verified"
-              type="button"
-            >
-              <span class="detection-review-action-icon" aria-hidden="true">
-                ✓
-              </span>
-
-              <span class="detection-review-action-text">
-                <strong>Verify Alert</strong>
-
-                <small>Confirm as valid detection</small>
-              </span>
-            </button>
-
-            <button
-              class="detection-review-action-button"
-              data-review-action="false-positive"
-              type="button"
-            >
-              <span class="detection-review-action-icon" aria-hidden="true">
-                ×
-              </span>
-
-              <span class="detection-review-action-text">
-                <strong>Mark False Positive</strong>
-
-                <small>Not a valid detection</small>
-              </span>
-            </button>
-
-            <button
-              class="detection-more-actions-button"
-              type="button"
-              aria-label="Open more review actions"
-              aria-expanded="false"
-              data-more-review-actions
-            >
-              <span aria-hidden="true">⋮</span>
-
-              <span>More Actions</span>
-            </button>
           </div>
         </section>
       </main>

@@ -5,8 +5,15 @@ function apiUrl(path) {
   return `http://${apiHost}:3000${path}`;
 }
 
-function setPageAccessState(state) {
-  document.body?.setAttribute("data-page-access-state", state);
+function setPageAccessState(state, user = null) {
+  // Let privileged pages discard their old principal before becoming visible.
+  if (state !== "allowed") document.body?.setAttribute("data-page-access-state", state);
+  if (window.CustomEvent && document.dispatchEvent) {
+    document.dispatchEvent(new window.CustomEvent("aegiron:page-access", {
+      detail: { state, user },
+    }));
+  }
+  if (state === "allowed") document.body?.setAttribute("data-page-access-state", state);
 }
 
 function redirectToLogin() {
@@ -46,15 +53,34 @@ function updateRootOnlyVisibility(user) {
   });
 }
 
-async function performPageAccessCheck() {
+let pageAccessGeneration = 0;
+let pageAccessController;
+
+function invalidatePageAccess() {
+  pageAccessGeneration++;
+  // Settle obsolete checks against a new denied result, never their own promise.
+  pageAccessPromise = Promise.resolve({ allowed: false, reason: "canceled", user: null });
+  pageAccessController?.abort();
   setPageAccessState("checking");
+}
+
+async function performPageAccessCheck() {
+  const generation = ++pageAccessGeneration;
+  pageAccessController?.abort();
+  const controller = new window.AbortController();
+  pageAccessController = controller;
+  setPageAccessState("checking");
+  updateRootOnlyVisibility(null);
 
   try {
-    const authResponse = await fetch(apiUrl("/api/auth/me"), {
+    const { response: authResponse, data: authData } = await window.aegironAuthRequest.requestJson(apiUrl("/api/auth/me"), {
       method: "GET",
       credentials: "include",
       cache: "no-store",
+      signal: controller.signal,
     });
+
+    if (generation !== pageAccessGeneration) return pageAccessPromise;
 
     if (authResponse.status === 401) {
       redirectToLogin();
@@ -66,13 +92,12 @@ async function performPageAccessCheck() {
       return { allowed: false, reason: "authentication-error", user: null };
     }
 
-    const authData = await authResponse.json().catch(() => ({}));
+    if (generation !== pageAccessGeneration) return pageAccessPromise;
+
     if (!authData.user) {
       redirectToLogin();
       return { allowed: false, reason: "missing-user", user: null };
     }
-
-    updateRootOnlyVisibility(authData.user);
 
     if (authData.user.mustChangePassword === true) {
       if (!isChangePasswordPage()) {
@@ -94,14 +119,17 @@ async function performPageAccessCheck() {
 
     const authorizationCheckPath = document.body?.dataset.pageAccessEndpoint;
     if (authorizationCheckPath) {
-      const authorizationResponse = await fetch(
+      const { response: authorizationResponse } = await window.aegironAuthRequest.requestJson(
         apiUrl(authorizationCheckPath),
         {
           method: "GET",
           credentials: "include",
           cache: "no-store",
+          signal: controller.signal,
         },
       );
+
+      if (generation !== pageAccessGeneration) return pageAccessPromise;
 
       if (authorizationResponse.status === 401) {
         redirectToLogin();
@@ -123,9 +151,14 @@ async function performPageAccessCheck() {
       }
     }
 
-    setPageAccessState("allowed");
+    setPageAccessState("allowed", authData.user);
+    updateRootOnlyVisibility(authData.user);
     return { allowed: true, reason: "allowed", user: authData.user };
   } catch (_error) {
+    if (generation !== pageAccessGeneration) return pageAccessPromise;
+    if (_error?.name === "AbortError") {
+      return { allowed: false, reason: "canceled", user: null };
+    }
     redirectToLogin();
     return { allowed: false, reason: "network-error", user: null };
   }
@@ -175,20 +208,36 @@ function setupLogoutButton() {
   logoutButton.dataset.logoutBound = "true";
   logoutButton.addEventListener("click", async (event) => {
     event.preventDefault();
+    if (logoutButton.disabled) return;
     logoutButton.disabled = true;
+    invalidatePageAccess();
+    const logoutGeneration = pageAccessGeneration;
 
     try {
-      await fetch(apiUrl("/api/auth/logout"), {
+      const { response } = await window.aegironAuthRequest.requestJson(apiUrl("/api/auth/logout"), {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
         credentials: "include",
       });
-    } catch (_error) {
-      // The redirect still takes the user to the public entry page.
-    } finally {
+      if (logoutGeneration !== pageAccessGeneration) return;
+      if (!response.ok && response.status !== 401) throw new Error("Unconfirmed logout");
+      setPageAccessState("denied");
       window.location.replace("index.html");
+    } catch (_error) {
+      if (logoutGeneration !== pageAccessGeneration) return;
+      let feedback = document.getElementById("logout-request-feedback");
+      if (!feedback) {
+        feedback = document.createElement("p");
+        feedback.id = "logout-request-feedback";
+        feedback.setAttribute("role", "alert");
+        logoutButton.insertAdjacentElement("afterend", feedback);
+      }
+      void window.AegironPageAccess.recheck();
+      feedback.textContent = "Sign-out could not be confirmed. Your session may still be active. Check the connection and retry Logout.";
+    } finally {
+      logoutButton.disabled = false;
     }
   });
 }
@@ -200,6 +249,21 @@ document.addEventListener("component:loaded", (event) => {
 
   updateActiveSidebarLink();
   setupLogoutButton();
+
+  // The sidebar HTML may arrive after authentication has already completed.
+  // Reapply the current check's result without fetching or granting new access.
+  const accessCheck = pageAccessPromise;
+  updateRootOnlyVisibility(null);
+  void accessCheck.then((access) => {
+    if (accessCheck !== pageAccessPromise) {
+      return;
+    }
+    updateRootOnlyVisibility(access.allowed ? access.user : null);
+  });
+});
+
+window.addEventListener("pagehide", () => {
+  invalidatePageAccess();
 });
 
 window.addEventListener("pageshow", (event) => {

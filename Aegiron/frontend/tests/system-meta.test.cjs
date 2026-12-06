@@ -41,6 +41,10 @@ function setup({ latest = async () => reading(92), allowed = true } = {}) {
   };
  const context = vm.createContext({ window, document });
 
+const api = window.aegironRobotApi;
+vm.runInContext(readFileSync(join(root, 'assets/js/api/robot-api.js'), 'utf8'), context);
+window.aegironRobotApi = { ...window.aegironRobotApi, ...api };
+
 vm.runInContext(readingUtilsSource, context);
 vm.runInContext(dataSource, context);
 vm.runInContext(source, context);

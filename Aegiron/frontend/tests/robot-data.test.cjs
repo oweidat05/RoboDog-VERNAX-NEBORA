@@ -20,7 +20,11 @@ function setup(overrides = {}, allowed = true) {
       ...overrides,
     },
   };
-  vm.runInNewContext(source, { window, console: { error: (...args) => errors.push(args) } });
+  const context = vm.createContext({ window, console: { error: (...args) => errors.push(args) } });
+  const api = window.aegironRobotApi;
+  vm.runInContext(readFileSync(join(__dirname, '../assets/js/api/robot-api.js'), 'utf8'), context);
+  window.aegironRobotApi = { ...window.aegironRobotApi, ...api };
+  vm.runInContext(source, context);
   return { data: window.aegironRobotData, window, timers, calls, errors,
     tick() { for (const callback of [...timers.values()]) callback(); } };
 }
@@ -58,7 +62,8 @@ test('manager clears failed readings, recovers and distinguishes an empty sample
   h.tick(); await flush();
   assert.equal(h.data.getSnapshot().telemetry, null);
   assert.equal(h.data.getSnapshot().freshness, null);
-  assert.equal(h.data.getSnapshot().error, 'offline');
+  assert.deepEqual(JSON.parse(JSON.stringify(h.data.getSnapshot().error)),
+    { message: 'offline', status: null, code: 'REQUEST_ERROR' });
   assert.equal(h.data.getSnapshot().isLoading, false);
   h.window.aegironRobotApi.getLatestRobotTelemetry = async () => ({ telemetry: null, freshness: { staleAfterMs: 60000 } });
   h.tick(); await flush();

@@ -26,12 +26,15 @@ There is no automatic startup, scheduled task, or change to `npm run dev`.
 - ESP32: four distances in cm, batteries, orientation and communication quality.
 - SLAM laptop: example GPS coordinates near Amman, not actual location data or a map.
 - AI worker: inference load only, not detections or an annotated video.
-- Health: online snapshots for active robot/shared subsystems; periodically degraded
+- Health: online snapshots for active robot/shared subsystems except `backend-server`
+  and `database`; periodically degraded
   AI state and recovery, producing labelled `[DEMO]` system events.
 
-All online states here are simulated, including camera/backend/database entries;
-they do not certify the devices or services. Existing System Status displays normal
-health cards without a global demo banner. Treat them as demo values while this is running.
+All health states written by this script are simulated, including the camera entry;
+they do not certify devices. The script never writes backend/database health, even if
+the server's local monitor is disabled. Those two entries are measured independently
+by the running server. Existing System Status displays normal health cards without a
+global demo banner. Treat the script's entries as demo values while it is running.
 The script changes neither page layouts nor the 60-second freshness policy.
 History fills only as the simulator runs; no past heartbeat samples are fabricated.
 
@@ -44,6 +47,7 @@ Health samples and generated events reference those monitor runs. Keep the ledge
 if later removing demo history is needed. The script does not delete existing data
 or automatically clean up records when stopping.
 
-After stopping, live readings become stale after about one minute, while history
-remains available. Stop this producer before testing real devices: it writes to the
+After stopping, simulated live readings become stale after about one minute, while history
+remains available. Backend/database measurements continue while the server monitor runs.
+Stop this producer before testing real devices: it writes to the
 same robot, and newer synthetic values could otherwise mask hardware readings.

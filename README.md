@@ -1168,7 +1168,7 @@ GET /api/auth/me → 401
 #### كيف حليناها؟
 1. **إلغاء وإبطال الجلسة بالسيرفر (`revokeSession`):** لما يكبس المستخدم على زر تسجيل الخروج (Logout)، الواجهة بتبعث طلب `POST /api/auth/logout` مع `credentials: "include"`. السيرفر بروح فوري لدفتر الجلسات بقاعدة البيانات (جدول `auth_sessions`) وبحط ختم `revokedAt` بتاريخ اللحظة (يعني الإسوارة انقصت وبطلت صالحة بالأصل).
 2. **حذف الـ Cookie من المتصفح (`clearCookie`):** السيرفر برجع استجابة تمسح الـ Cookie `aegiron_session` وتحدد تاريخ انتهائها بالماضي (سنة 1970)، عشان المتصفح يتخلص منها فوراً.
-3. **التحقق الحقيقي من الجلسة بالواجهة (`verifySession`):** بالواجهة في ملف [sidebar.js](file:///home/oweidat/Downloads/this_the_project_before_edit/Aegiron/frontend/assets/js/components/sidebar.js)، ربطنا زر `sidebar-logout-button` لطلب الخروج، وصرنا عند تحميل أي صفحة محمية وعند حدث الرجوع بالمتصفح (`pageshow`) نبعث فحص فوري لـ `GET /api/auth/me`. إذا كانت الجلسة ملغية بالسيرفر، السيرفر برجع `401 Unauthorized` ففوراً الواجهة بتحول المستخدم لصفحة تسجيل الدخول (`index.html`)، وهيك حلينا المشكلة من الجذر بالسيرفر مش بس حل شكلي بالواجهة!
+3. **التحقق الحقيقي من الجلسة بالواجهة (`verifySession`):** بالواجهة في ملف [sidebar.js](Aegiron/frontend/assets/js/components/sidebar.js)، ربطنا زر `sidebar-logout-button` لطلب الخروج، وصرنا عند تحميل أي صفحة محمية وعند حدث الرجوع بالمتصفح (`pageshow`) نبعث فحص فوري لـ `GET /api/auth/me`. إذا كانت الجلسة ملغية بالسيرفر، السيرفر برجع `401 Unauthorized` ففوراً الواجهة بتحول المستخدم لصفحة تسجيل الدخول (`index.html`)، وهيك حلينا المشكلة من الجذر بالسيرفر مش بس حل شكلي بالواجهة!
 
 ### شو قصة الانتقال لنظام المتعددين (Multi-User) والأدوار (Roles)؟
 
@@ -1187,7 +1187,7 @@ GET /api/auth/me → 401
 #### كيف حليناها وجهزنا حساب الـ ROOT بأمان؟
 1. **تحديث Schema بقاعدة البيانات (`UserRole` Enum):** وسّعنا الـ Enum بقاعدة البيانات ليشمل الأدوار الجديدة (`ROOT`, `ADMIN`, `OPERATOR`, `VIEWER`, `USER`) وأضفنا حقل التجهيز المستقبلي `mustChangePassword`.
 2. **إنشاء حساب الـ ROOT بأمان عالي (Secret via `.env`):** بدون ما نكتب الباسورد بالـ Controller أو الواجهة، أضفنا متغيرات بيئية مشفرة بـ `.env` (`ROOT_USERNAME`, `ROOT_DISPLAY_NAME`, `ROOT_PASSWORD`) وعالجنا الباسورد بنفس آلية التشفير القوية (`hashPassword` / `scrypt`).
-3. **الحفاظ على حساب الأدمن القديم (`admin`):** في ملف [seed.js](file:///home/oweidat/Downloads/this_the_project_before_edit/Aegiron/backend/src/scripts/seed.js)، استخدمنا دالة `upsert` لإنشاء وتحديث الحسابين معاً (`ROOT` و `ADMIN`) بدون كسر الحساب القديم أو تغيير بياناته.
+3. **الحفاظ على حساب الأدمن القديم (`admin`):** في ملف [seed.js](Aegiron/backend/src/scripts/seed.js)، استخدمنا دالة `upsert` لإنشاء وتحديث الحسابين معاً (`ROOT` و `ADMIN`) بدون كسر الحساب القديم أو تغيير بياناته.
 
 ### شو قصة إنشاء المستخدمين وكلمة السر المؤقتة وتغيير الباسورد عند أول دخول؟
 
@@ -1234,12 +1234,12 @@ Temporary Password
    - المسار برجع بس البيانات الضرورية للعرض (`id`, `username`, `displayName`, `role`, `mustChangePassword`, `createdAt`, `updatedAt`).
    - **مهم جداً:** مسار الـ API **لا يعيد حقل `passwordHash` ولا أي كلمات سر مؤقتة أو أسرار بالمرة**!
 2. **إظهار وإخفاء الباب بالواجهة حسب رتبة المستخدم (`role === "root"`):**
-   - بالـ Frontend في [sidebar.html](file:///home/oweidat/Downloads/this_the_project_before_edit/Aegiron/frontend/components/sidebar.html) و [sidebar.js](file:///home/oweidat/Downloads/this_the_project_before_edit/Aegiron/frontend/assets/js/components/sidebar.js)، أضفنا عنصر `User Management` مع الخاصية `data-root-only` وبحالة إخفاء افتراضية (`display: none`).
+   - بالـ Frontend في [sidebar.html](Aegiron/frontend/components/sidebar.html) و [sidebar.js](Aegiron/frontend/assets/js/components/sidebar.js)، أضفنا عنصر `User Management` مع الخاصية `data-root-only` وبحالة إخفاء افتراضية (`display: none`).
    - لما يوصل رد `/api/auth/me` وتتأكد الواجهة إن `user.role === "root"`، بيظهر الزر بالقائمة الجانبية تلقائياً. أما باقي الأدوار (`ADMIN`, `OPERATOR`, `VIEWER`) فلا يظهر عندهم الزر بالمرة.
 3. **صفحة واجهة المستخدمين (`user-management.html`):**
    - تم إنشاء صفحة جديدة بنفس تصميم ونمط المنصة، تحتوي على جدول تفصيلي يضم: اسم المستخدم، الاسم المعروض، الدور (مع شارات ملونة لكل رتبة)، حالة إجبار تغيير كلمة السر، وتاريخ الإنشاء.
    - في حال كان حقل الاسم المعروض غير معبأ أو فارغ، يتم التعامل معه بسلاسة وعرض (`-`) بدون كسر الواجهة.
-   - الكود بالصفحة [user-management.js](file:///home/oweidat/Downloads/this_the_project_before_edit/Aegiron/frontend/assets/js/pages/user-management.js) يفحص صلاحية الـ ROOT من السيرفر عند الفتح، ولو حاول يوزر غير مصرح دخول الصفحة مباشرة بالرابط، بيتم تحويله فوراً لـ `dashboard.html`.
+   - الكود بالصفحة [user-management.js](Aegiron/frontend/assets/js/pages/user-management.js) يفحص صلاحية الـ ROOT من السيرفر عند الفتح، ولو حاول يوزر غير مصرح دخول الصفحة مباشرة بالرابط، بيتم تحويله فوراً لـ `dashboard.html`.
 
 ### شو قصة المرحلة 4.2 — زر إنشاء المستخدم للـ ROOT (ROOT Create User UI - Part 2)؟
 
@@ -2240,40 +2240,10 @@ done
 
 ---
 
-### 🛠️ كيف تشغل كل اشي بنفسك مستقبلاً؟ (3 خطوات بس)
+### تشغيل المشروع وتسجيل الدخول
 
-لو طفيت جهازك ورجعت بدك تشغل كل اشي من جديد:
+اتبع [دليل التشغيل الحالي](Aegiron/docs/OPERATING-GUIDE.md) لإعداد Node.js وPostgreSQL، وتوليد Prisma Client، وتشغيل Backend وFrontend.
 
-1. **تشغيل قاعدة البيانات (Docker):**
-   ```bash
-   docker start aegiron-postgres
-   ```
+يرسل نموذج Login طلبًا إلى `POST /api/auth/login`. بعد نجاح الدخول، ينتقل المستخدم إلى `change-password.html` إذا كان الحساب يتطلب تغيير كلمة المرور، وإلا ينتقل إلى `dashboard.html`. إذا فشل الطلب، تبقى صفحة الدخول مفتوحة وتعرض رسالة الخطأ.
 
-2. **تشغيل السيرفر الخلفي (Backend):**
-   ```bash
-   cd Aegiron/backend
-   npm run dev
-   ```
-   *(سيعمل على المنفذ 3000)*
-
-3. **تشغيل واجهة الموقع (Frontend):**
-   ```bash
-   cd Aegiron/frontend
-   python3 -m http.server 5500
-   ```
-   *(سيعمل على المنفذ 5500)*
-
----
-
-
-## 7️⃣ ملاحظة تقنية هامة حول زر تسجيل الدخول في الواجهة (Login Form) ⚠️
-
-في ملف `Aegiron/frontend/assets/js/pages/login.js`، دالة الإرسال مكتوبة حالياً بهذا الشكل:
-```javascript
-function handleLoginSubmit(event) {
-    event.preventDefault();
-}
-```
-**السبب في عدم حدوث أي استجابة عند الضغط على زر "Login" في المتصفح:**
-الدالة تقوم بإيقاف الإرسال الافتراضي (`event.preventDefault()`) ولكن لم يُكتب بداخلها بعد كود الاتصال بالباك إند (`fetch('/api/auth/login')`) أو التوجيه لصفحة `dashboard.html`.  
-- لرؤية لوحة التحكم مباشرة بالمتصفح، توجه إلى: `http://127.0.0.1:5500/dashboard.html`.
+كانت النسخة الأولية توقف إرسال النموذج دون الاتصال بالخادم. وكانت أوامر Docker القديمة تفترض وجود حاوية PostgreSQL معدّة مسبقًا. هذه ملاحظات تاريخية، وخطوات التشغيل الحالية موجودة في الدليل أعلاه.

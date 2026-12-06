@@ -62,7 +62,34 @@ model Robot {
  cameras           Camera[]
    telemetrySamples TelemetrySample[]
   subsystems        Subsystem[]
+  slamMapSnapshots  SlamMapSnapshot[]
   @@map("robots")
+}
+
+model SlamMapSnapshot {
+  id            String   @id @default(uuid()) @db.Uuid
+  robotId       String   @map("robot_id") @db.Uuid
+  messageId     String   @map("message_id") @db.VarChar(128)
+  observedAt    DateTime @map("observed_at") @db.Timestamptz(3)
+  receivedAt    DateTime @default(now()) @map("received_at") @db.Timestamptz(3)
+  frameId       String   @map("frame_id") @db.VarChar(100)
+  width         Int
+  height        Int
+  resolutionM   Float    @map("resolution_m") @db.DoublePrecision
+  originXM      Float    @map("origin_x_m") @db.DoublePrecision
+  originYM      Float    @map("origin_y_m") @db.DoublePrecision
+  originYawRad  Float    @map("origin_yaw_rad") @db.DoublePrecision
+  cellsBytes    Bytes    @map("cells_bytes") @db.ByteA
+  robotXM       Float?   @map("robot_x_m") @db.DoublePrecision
+  robotYM       Float?   @map("robot_y_m") @db.DoublePrecision
+  robotYawRad   Float?   @map("robot_yaw_rad") @db.DoublePrecision
+  contentHash   String   @map("content_hash") @db.Char(64)
+
+  robot Robot @relation(fields: [robotId], references: [id], onDelete: Restrict)
+
+  @@unique([robotId, messageId])
+  @@index([robotId, observedAt(sort: Desc), receivedAt(sort: Desc)])
+  @@map("slam_map_snapshots")
 }
 
 model Camera {
@@ -101,6 +128,7 @@ model Detection {
   longitude        Decimal? @db.Decimal(9, 6)
   altitudeM        Decimal? @map("altitude_m") @db.Decimal(8, 2)
   gpsObservedAt    DateTime? @map("gps_observed_at") @db.Timestamptz(3)
+  boundingBox      Json?     @map("bounding_box") @db.JsonB
 
   camera        Camera         @relation(fields: [cameraId], references: [id], onDelete: Restrict)
   aiModelVersion AiModelVersion @relation(fields: [aiModelVersionId], references: [id], onDelete: Restrict)
@@ -181,6 +209,7 @@ model MediaAsset {
   storageKey  String   @unique @map("storage_key") @db.VarChar(500)
   mimeType    String   @map("mime_type") @db.VarChar(100)
   byteSize    Int      @map("byte_size")
+  contentBytes Bytes?  @map("content_bytes") @db.ByteA
   widthPx     Int?     @map("width_px")
   heightPx    Int?     @map("height_px")
   capturedAt  DateTime @map("captured_at") @db.Timestamptz(3)
@@ -290,6 +319,11 @@ messageId String @map("message_id") @db.VarChar(128)
   yawDeg                    Decimal? @map("yaw_deg") @db.Decimal(7, 3)
   communicationQualityPct   Decimal? @map("communication_quality_pct") @db.Decimal(5, 2)
   aiInferenceLoadPct        Decimal? @map("ai_inference_load_pct") @db.Decimal(5, 2)
+  robotCurrentMode          String?  @map("robot_current_mode") @db.VarChar(50)
+  robotTemperatureC         Decimal? @map("robot_temperature_c") @db.Decimal(6, 2)
+  aiInferenceEngine         String?  @map("ai_inference_engine") @db.VarChar(100)
+  aiProcessingTimeMs        Decimal? @map("ai_processing_time_ms") @db.Decimal(10, 3)
+  aiObjectsDetected         Int?     @map("ai_objects_detected")
   latitude                  Decimal? @db.Decimal(9, 6)
   longitude                 Decimal? @db.Decimal(9, 6)
   altitudeM                 Decimal? @map("altitude_m") @db.Decimal(8, 2)

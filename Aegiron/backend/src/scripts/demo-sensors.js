@@ -4,6 +4,7 @@ import { mkdir, open, readFile, unlink, writeFile, appendFile } from "node:fs/pr
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import { MANAGED_LOCAL_SUBSYSTEM_CODES } from "../services/local-health-monitor.js";
 
 // Development-only local producer. Nothing is started by server.js or db:seed.
 const workspaceKey = createHash("sha256").update(import.meta.url).digest("hex").slice(0, 16);
@@ -74,7 +75,11 @@ async function run() {
     const robot = await prisma.robot.findUnique({ where: { code: "AEGIRON-01" } });
     if (!robot) throw new Error("AEGIRON-01 must already exist. This script does not seed robots or users.");
     const subsystems = await prisma.subsystem.findMany({
-      where: { isActive: true, OR: [{ robotId: robot.id }, { robotId: null }] },
+      where: {
+        isActive: true,
+        code: { notIn: [...MANAGED_LOCAL_SUBSYSTEM_CODES] },
+        OR: [{ robotId: robot.id }, { robotId: null }],
+      },
       select: { code: true },
     });
     if (!subsystems.length) throw new Error("No active subsystems are configured.");
@@ -84,6 +89,7 @@ async function run() {
     console.log(`[DEMO] Synthetic readings for ${robot.code}; every 5 seconds; ${minutes} minutes maximum.`);
     console.log(`[DEMO] These values and health states are NOT hardware measurements. Ledger: ${ledgerPath}`);
     console.log("[DEMO] Stop with Ctrl+C or npm run demo:stop. Stored demo history is retained.");
+    console.log("[DEMO] Backend/database health is excluded; the server checks these services itself.");
     let tick = 0;
     while (!stopped && Date.now() < endsAt) {
       try { if ((await readFile(stopPath, "utf8")) === runId) break; }

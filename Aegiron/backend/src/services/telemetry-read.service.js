@@ -14,6 +14,11 @@ const TELEMETRY_FIELDS = [
   ["controllerBatteryVoltageV", "controller_battery_voltage_v", "controllerBattery", "voltageV"],
   ["communicationQualityPct", "communication_quality_pct", "communication", "qualityPercentage"],
   ["aiInferenceLoadPct", "ai_inference_load_pct", "ai", "inferenceLoadPercentage"],
+  ["robotCurrentMode", "robot_current_mode", "robotState", "currentMode", "text"],
+  ["robotTemperatureC", "robot_temperature_c", "robotState", "temperatureC"],
+  ["aiInferenceEngine", "ai_inference_engine", "ai", "inferenceEngine", "text"],
+  ["aiProcessingTimeMs", "ai_processing_time_ms", "ai", "processingTimeMs"],
+  ["aiObjectsDetected", "ai_objects_detected", "ai", "objectsDetected"],
   ["latitude", "latitude", "gps", "latitude"],
   ["longitude", "longitude", "gps", "longitude"],
   ["altitudeM", "altitude_m", "gps", "altitudeM"],
@@ -28,18 +33,19 @@ export function buildLatestTelemetryReadQuery(robotId) {
   const fieldQueries = TELEMETRY_FIELDS.map(([fieldName, columnName]) => {
     const column = Prisma.raw(`"${columnName}"`);
     return Prisma.sql`(
-      SELECT ${fieldName}::text AS "fieldName", ${column}::numeric AS "value",
+      SELECT ${fieldName}::text AS "fieldName", to_jsonb(${column}) AS "value",
         "id", "observed_at", "received_at"
       FROM "telemetry_samples"
       WHERE "robot_id" = ${robotId}::uuid AND ${column} IS NOT NULL
-      ORDER BY "observed_at" DESC, "id" DESC
+      ORDER BY LEAST("observed_at", "received_at") DESC, "received_at" DESC, "id" DESC
       LIMIT 1
     )`;
   });
 
   // A single statement gives the envelope and every field one database snapshot.
-  // Each field query can seek backwards on (robot_id, observed_at) and stops at
-  // its first observation instead of returning all historical rows to Node.js.
+  // Cap selection time at the original receipt so an ahead-of-server clock
+  // cannot keep masking corrected readings. Late historical packets still use
+  // their earlier observation time. Ties use receipt time, then sample ID.
   return Prisma.sql`
     SELECT "head"."id", "head"."observed_at" AS "observedAt",
       "head"."received_at" AS "receivedAt",
@@ -54,7 +60,7 @@ export function buildLatestTelemetryReadQuery(robotId) {
       SELECT "id", "observed_at", "received_at"
       FROM "telemetry_samples"
       WHERE "robot_id" = ${robotId}::uuid
-      ORDER BY "observed_at" DESC, "id" DESC
+      ORDER BY LEAST("observed_at", "received_at") DESC, "received_at" DESC, "id" DESC
       LIMIT 1
     ) AS "head"
   `;
@@ -67,7 +73,7 @@ export function buildTelemetryHistoryReadQuery(
   bucketSeconds,
 ) {
   const fieldValues = TELEMETRY_FIELDS.map(([fieldName, columnName]) =>
-    Prisma.sql`(${fieldName}::text, ${Prisma.raw(`"sample"."${columnName}"`)}::numeric)`,
+    Prisma.sql`(${fieldName}::text, to_jsonb(${Prisma.raw(`"sample"."${columnName}"`)}))`,
   );
 
   return Prisma.sql`
@@ -128,7 +134,7 @@ export function formatTelemetryReadRow(
     ? undefined
     : new Date(evaluatedAt).getTime();
 
-  for (const [fieldName, , groupName, propertyName] of TELEMETRY_FIELDS) {
+  for (const [fieldName, , groupName, propertyName, valueType] of TELEMETRY_FIELDS) {
     telemetry[groupName] ??= {};
     fieldMetadata[groupName] ??= {};
     const observation = row.observations?.[fieldName];
@@ -140,7 +146,9 @@ export function formatTelemetryReadRow(
 
     const observedAtMs = new Date(observation.observedAt).getTime();
     const receivedAtMs = new Date(observation.receivedAt).getTime();
-    telemetry[groupName][propertyName] = Number(observation.value);
+    telemetry[groupName][propertyName] = valueType === "text"
+      ? observation.value
+      : Number(observation.value);
     const metadata = {
       sampleId: observation.sampleId,
       observedAt: new Date(observedAtMs).toISOString(),

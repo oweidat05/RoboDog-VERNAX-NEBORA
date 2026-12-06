@@ -21,9 +21,10 @@ Tune this value after agreeing how often each monitoring producer reports.
 remain the recorded values; clients must respect `isStale` when displaying them.
 An expired sample is unknown current health, not proof that the device is offline.
 
-This is a read-time calculation. It does not rewrite samples, create timeout events,
-or run a monitoring worker. Clients need to refresh the endpoint to see expiration.
-Actual periodic monitoring and the final producer cadence are still to be integrated.
+This is a read-time calculation. It does not rewrite samples or create timeout events.
+The server now runs an independent local monitor for `backend-server` and `database`.
+Other subsystems still require their own producers. See
+[local-health-monitor.md](local-health-monitor.md) for probes, configuration and outage limits.
 
 ## History and snapshot acknowledgements
 
@@ -53,9 +54,11 @@ offline -> Critical; degraded -> Degraded; missing data -> Unknown; all online -
 An empty list is Unknown. The ring's percentage counts online subsystems, not a separate
 health grade. It shows no percentage when all current observations are missing.
 
-The page currently identifies its current values as demo data. No history is fabricated
-from a current status: only an explicit 30-cell history can populate the grid.
-API/session integration, real history time labels and automatic refresh remain future work.
+The page uses authenticated API data with automatic refresh and server history time labels.
+No history is fabricated from a current status: only the supplied 30-cell history populates
+the grid. Refresh failures invalidate live claims; explicitly labelled historical data
+can remain visible. Locally simulated device data remains simulated even when displayed
+beside actual backend/database checks.
 
 ## Regression checks
 
@@ -64,8 +67,10 @@ Run from the backend directory with the project's Node.js 24 runtime:
 ```powershell
 npm test
 npm run test:frontend
+npm run test:health-monitor:db
 ```
 
-The service tests replace the database module with a test double. They do not connect
-to PostgreSQL or need credentials. The module-mocking flag is confined to tests.
-No migration, seed or Prisma generation is needed for this change.
+Unit service tests use database doubles. The separate health-monitor integration command
+connects to the configured local development database and rolls its fixture writes back.
+The module-mocking flag is confined to tests. The monitor uses existing seeded subsystem
+rows and existing tables; no new migration or Prisma generation is needed.

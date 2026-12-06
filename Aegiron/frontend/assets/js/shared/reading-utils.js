@@ -1,7 +1,5 @@
 (function initializeReadingUtils(global) {
-  function getFreshReading(response, group, field) {
-    const value = response?.telemetry?.[group]?.[field];
-
+  function hasFreshMetadata(response, group, field) {
     const metadata = response?.telemetry?.fieldMetadata?.[group]?.[field];
 
     const maximumAge = response?.freshness?.staleAfterMs;
@@ -12,17 +10,38 @@
     );
 
     if (
-      !Number.isFinite(value) ||
       metadata?.isStale !== false ||
       !Number.isFinite(measuredAt) ||
       !Number.isFinite(maximumAge) ||
       maximumAge <= 0 ||
       Date.now() - measuredAt >= maximumAge
     ) {
-      return null;
+      return false;
     }
 
-    return value;
+    return true;
+  }
+
+  function getFreshReading(response, group, field) {
+    const value = response?.telemetry?.[group]?.[field];
+    return Number.isFinite(value) && hasFreshMetadata(response, group, field)
+      ? value
+      : null;
+  }
+
+  function getFreshTextReading(response, group, field, maximumLength = 100) {
+    const value = response?.telemetry?.[group]?.[field];
+    if (
+      typeof value !== "string" ||
+      !Number.isSafeInteger(maximumLength) ||
+      maximumLength <= 0 ||
+      value.length > maximumLength ||
+      !value.trim() ||
+      !hasFreshMetadata(response, group, field)
+    ) {
+      return null;
+    }
+    return value.trim();
   }
 
   function getCommunicationState(value) {
@@ -92,6 +111,7 @@
   }
   global.aegironReadings = Object.freeze({
     getFreshReading,
+    getFreshTextReading,
     getCommunicationState,
     normalizeHealthState,
     getFreshHealthState,
