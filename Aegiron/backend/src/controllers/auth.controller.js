@@ -69,6 +69,11 @@ export async function createUser(request, response, next) {
     const result = await createUserService(request.body);
     return response.status(201).json(result);
   } catch (error) {
+    if (error.code === "USERNAME_TAKEN") {
+      return response.status(409).json({
+        error: { code: "USERNAME_TAKEN", message: "Username is already taken." },
+      });
+    }
     return next(error);
   }
 }
@@ -78,8 +83,19 @@ export async function changePassword(request, response, next) {
     const result = await changePasswordService(
       request.auth.user.id,
       request.body,
+      request.auth,
     );
-    return response.status(200).json(result);
+    response.cookie(SESSION_COOKIE_NAME, result.sessionToken, {
+      httpOnly: true,
+      sameSite: "strict",
+      secure: process.env.NODE_ENV === "production",
+      expires: result.sessionExpiresAt,
+      path: "/api",
+    });
+    return response.status(200).json({
+      user: result.user,
+      message: result.message,
+    });
   } catch (error) {
     return next(error);
   }

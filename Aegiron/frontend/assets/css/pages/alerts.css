@@ -949,3 +949,6 @@ td.alerts-severity-cell {
         grid-template-columns: 1fr;
     }
 }
+.alerts-details-button { display: inline-block; text-decoration: none; }
+.alerts-details-button:disabled { opacity: 0.45; cursor: default; }
+[data-alerts-export]:disabled, [data-alerts-refresh]:disabled { opacity: 0.45; cursor: default; }

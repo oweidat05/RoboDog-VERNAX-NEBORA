@@ -138,7 +138,20 @@ test("normal auth and robot routes require a completed password change", () => {
   }
 
   const robotRoutes = robotRouter.stack.filter((entry) => entry.route);
-  assert.equal(robotRoutes.length, 8);
+  assert.equal(robotRoutes.length, 19);
+  const snapshotWrite = routeByPath(robotRouter, "/:robotId/detections/:detectionId/snapshot", "POST");
+  assert.equal(snapshotWrite.stack[3].handle.name, "jsonParser");
+  const slamWrite = routeByPath(robotRouter, "/:robotId/slam/maps", "POST");
+  assert.equal(slamWrite.stack[3].handle.name, "jsonParser");
+  assert.ok(routeByPath(robotRouter, "/:robotId/slam/maps/latest", "GET"));
+  assert.ok(routeByPath(robotRouter, "/:robotId/alerts/:alertId/snapshot", "GET"));
+  assert.ok(routeByPath(robotRouter, "/:robotId/alerts/:alertId/reviews", "POST"));
+  assert.ok(routeByPath(robotRouter, "/:robotId/alerts/:alertId/reviews/:reviewId", "PATCH"));
+  assert.ok(routeByPath(robotRouter, "/:robotId/detections", "POST"));
+  assert.ok(routeByPath(robotRouter, "/:robotId/alerts", "GET"));
+  assert.ok(routeByPath(robotRouter, "/:robotId/alerts/:alertId", "GET"));
+  assert.ok(routeByPath(robotRouter, "/:robotId/cameras", "GET"));
+  assert.ok(routeByPath(robotRouter, "/:robotId/cameras/:cameraId/stream", "GET"));
   for (const entry of robotRoutes) {
     assert.equal(entry.route.stack[0].handle, requireAuth);
     assert.equal(

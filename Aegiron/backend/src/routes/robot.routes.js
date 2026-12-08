@@ -1,4 +1,4 @@
-import { Router } from "express";
+import { Router, json } from "express";
 import { getRobots } from "../controllers/robot.controller.js";
 import {
   createRobotSystemStatusSnapshot,
@@ -20,9 +20,95 @@ import {
   requireAdmin,
   requirePermission,
 } from "../middleware/authorization.middleware.js";
+import { getRobotCameras, streamRobotCamera } from "../controllers/camera.controller.js";
+import { createRobotDetection, getRobotAlerts, getRobotAlert } from "../controllers/detection.controller.js";
+import { startRobotAlertReview, updateRobotAlertReview } from "../controllers/alert-review.controller.js";
+import { createRobotDetectionSnapshot, getRobotAlertSnapshot } from "../controllers/snapshot.controller.js";
+import { createRobotSlamMap, getLatestRobotSlamMap } from "../controllers/slam-map.controller.js";
 
 export const robotRouter = Router();
 const requireRobotRead = requirePermission(PERMISSIONS.ROBOT_READ);
+
+robotRouter.post(
+  "/:robotId/slam/maps",
+  requireAuth,
+  requirePasswordChangeCompleted,
+  requireAdmin,
+  json({ limit: "2mb" }),
+  createRobotSlamMap,
+);
+robotRouter.get(
+  "/:robotId/slam/maps/latest",
+  requireAuth,
+  requirePasswordChangeCompleted,
+  requireRobotRead,
+  getLatestRobotSlamMap,
+);
+
+robotRouter.post(
+  "/:robotId/detections/:detectionId/snapshot",
+  requireAuth,
+  requirePasswordChangeCompleted,
+  requireAdmin,
+  json({ limit: "3mb" }),
+  createRobotDetectionSnapshot,
+);
+
+robotRouter.get(
+  "/:robotId/alerts/:alertId/snapshot",
+  requireAuth,
+  requirePasswordChangeCompleted,
+  requireRobotRead,
+  getRobotAlertSnapshot,
+);
+
+robotRouter.post(
+  "/:robotId/alerts/:alertId/reviews",
+  requireAuth,
+  requirePasswordChangeCompleted,
+  requireAdmin,
+  startRobotAlertReview,
+);
+
+robotRouter.patch(
+  "/:robotId/alerts/:alertId/reviews/:reviewId",
+  requireAuth,
+  requirePasswordChangeCompleted,
+  requireAdmin,
+  updateRobotAlertReview,
+);
+
+robotRouter.get(
+  "/:robotId/alerts/:alertId",
+  requireAuth,
+  requirePasswordChangeCompleted,
+  requireRobotRead,
+  getRobotAlert,
+);
+
+robotRouter.post(
+  "/:robotId/detections",
+  requireAuth,
+  requirePasswordChangeCompleted,
+  requireAdmin,
+  createRobotDetection,
+);
+
+robotRouter.get(
+  "/:robotId/alerts",
+  requireAuth,
+  requirePasswordChangeCompleted,
+  requireRobotRead,
+  getRobotAlerts,
+);
+
+robotRouter.get(
+  "/:robotId/cameras/:cameraId/stream",
+  requireAuth,
+  requirePasswordChangeCompleted,
+  requireRobotRead,
+  streamRobotCamera,
+);
 
 robotRouter.get(
   "/",
@@ -86,4 +172,11 @@ robotRouter.post(
   requirePasswordChangeCompleted,
   requireAdmin,
   createRobotTelemetrySample,
+);
+robotRouter.get(
+  "/:robotId/cameras",
+  requireAuth,
+  requirePasswordChangeCompleted,
+  requireRobotRead,
+  getRobotCameras,
 );

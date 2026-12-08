@@ -29,7 +29,10 @@ function createMockDatabase(users) {
   }
 
   const userModel = {
-    findUnique: async ({ where }) => findUser(where),
+    findUnique: async ({ where }) => {
+      const user = findUser(where);
+      return user ? { ...user } : null;
+    },
     create: async ({ data }) => {
       const user = {
         id: OPERATOR_ID,
@@ -47,7 +50,7 @@ function createMockDatabase(users) {
   const authSessionModel = {
     create: async ({ data }) => {
       const session = {
-        id: `session-${++sessionId}`,
+        id: `00000000-0000-4000-8000-${String(++sessionId + 100).padStart(12, "0")}`,
         revokedAt: null,
         ...data,
       };
@@ -55,20 +58,39 @@ function createMockDatabase(users) {
       return { ...session };
     },
     findUnique: async ({ where }) => {
-      const session = sessions.get(where.tokenHash);
+      const session = where.tokenHash
+        ? sessions.get(where.tokenHash)
+        : [...sessions.values()].find((candidate) => candidate.id === where.id);
       if (!session) return null;
       return {
         ...session,
         user: { ...users.get(session.userId) },
       };
     },
+    update: async ({ where, data }) => {
+      const session = [...sessions.values()].find((candidate) => candidate.id === where.id);
+      if (!session) throw new Error("Mock session not found.");
+      sessions.delete(session.tokenHash);
+      Object.assign(session, data);
+      sessions.set(session.tokenHash, session);
+      return { ...session };
+    },
     updateMany: async ({ where, data }) => {
+      let count = 0;
       for (const session of sessions.values()) {
-        if (session.userId === where.userId && session.revokedAt === null) {
+        const matchesId = typeof where.id === "string"
+          ? session.id === where.id
+          : !where.id?.not || session.id !== where.id.not;
+        if (
+          (!where.userId || session.userId === where.userId) &&
+          matchesId &&
+          (where.revokedAt !== null || session.revokedAt === null)
+        ) {
           Object.assign(session, data);
+          count += 1;
         }
       }
-      return { count: 0 };
+      return { count };
     },
   };
 
@@ -148,15 +170,20 @@ test("ROOT and ADMIN keep normal login while a new user is forced through first 
     password: created.temporaryPassword,
   });
   assert.equal(firstLogin.user.mustChangePassword, true);
-  assert.equal((await authenticateSession(firstLogin.sessionToken)).user.mustChangePassword, true);
+  const firstAuthentication = await authenticateSession(firstLogin.sessionToken);
+  assert.equal(firstAuthentication.user.mustChangePassword, true);
 
   const changed = await changePassword(created.user.id, {
     currentPassword: created.temporaryPassword,
     newPassword: "NewOperatorPassword123!",
     confirmPassword: "NewOperatorPassword123!",
-  });
+  }, firstAuthentication);
   assert.equal(changed.user.mustChangePassword, false);
-  assert.equal((await authenticateSession(firstLogin.sessionToken)).user.mustChangePassword, false);
+  assert.equal(await authenticateSession(firstLogin.sessionToken), null);
+  const changedAuthentication = await authenticateSession(changed.sessionToken);
+  assert.equal(changedAuthentication.user.mustChangePassword, false);
+  assert.equal(changedAuthentication.sessionId, firstAuthentication.sessionId);
+  assert.equal(changed.sessionExpiresAt.getTime(), firstLogin.sessionExpiresAt.getTime());
 
   await assert.rejects(
     () => login({ username: "operator1", password: created.temporaryPassword }),

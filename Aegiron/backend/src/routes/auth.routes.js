@@ -35,6 +35,23 @@ const loginRateLimiter = rateLimit({
   },
 });
 
+// Single-process account budget, shared across sessions and source addresses.
+// Count every admitted request: refunds let concurrent/successful requests evade
+// the limit. This does not change login lockout or revoke any session.
+const changePasswordRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  keyGenerator: (request) => request.auth.user.id.toLowerCase(),
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: {
+    error: {
+      code: "TOO_MANY_PASSWORD_CHANGE_ATTEMPTS",
+      message: "Too many password-change attempts. Please wait up to 15 minutes before trying again.",
+    },
+  },
+});
+
 authRouter.post("/login", loginRateLimiter, login);
 authRouter.get("/me", requireAuth, getCurrentUser);
 authRouter.post("/logout", requireAuth, logout);
@@ -66,4 +83,4 @@ authRouter.post(
   requirePermission(PERMISSIONS.USER_MANAGEMENT_RESET_PASSWORD),
   resetUserPassword,
 );
-authRouter.post("/change-password", requireAuth, changePassword);
+authRouter.post("/change-password", requireAuth, changePasswordRateLimiter, changePassword);

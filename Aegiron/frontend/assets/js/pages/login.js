@@ -39,6 +39,7 @@ function togglePasswordVisibility() {
 
 async function handleLoginSubmit(event) {
   event.preventDefault();
+  if (loginButton.disabled) return;
   clearError();
 
   const username = identityInput?.value?.trim() || "";
@@ -57,7 +58,7 @@ async function handleLoginSubmit(event) {
 
   try {
     const host = window.location.hostname || "127.0.0.1";
-    const response = await fetch(`http://${host}:3000/api/auth/login`, {
+    const { response, data } = await window.aegironAuthRequest.requestJson(`http://${host}:3000/api/auth/login`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -66,12 +67,10 @@ async function handleLoginSubmit(event) {
       body: JSON.stringify({ username, password }),
     });
 
-    const data = await response.json().catch(() => ({}));
-
     if (!response.ok) {
       const errorMsg =
-        data?.error?.message ||
-        "Login failed. Please check your credentials.";
+        window.aegironAuthRequest.errorMessage(data,
+          "Login failed. Please check your credentials.");
       showError(errorMsg);
       loginButton.disabled = false;
       loginButton.style.opacity = "1";
@@ -86,8 +85,9 @@ async function handleLoginSubmit(event) {
         ? "change-password.html"
         : "dashboard.html";
   } catch (error) {
-    console.error("Login network error:", error);
-    showError("Cannot connect to server (port 3000). Please ensure backend is running.");
+    showError(error?.outcomeUnknown
+      ? "Sign-in could not be confirmed. Check your connection before trying again."
+      : "Cannot connect to server (port 3000). Please ensure backend is running.");
     loginButton.disabled = false;
     loginButton.style.opacity = "1";
     loginButton.style.cursor = "pointer";

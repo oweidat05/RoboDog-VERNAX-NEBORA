@@ -1,3 +1,47 @@
+.live-inference-details {
+    flex-shrink: 0;
+    margin: 12px 16px 16px;
+    padding: 14px;
+    border: 1px solid rgba(40, 63, 86, 0.55);
+    border-radius: 6px;
+    background: rgba(3, 11, 20, 0.72);
+    color: var(--color-text-primary);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+.live-inference-details h3 {
+    margin: 0 0 10px;
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.live-inference-details p {
+    margin: 10px 0 0;
+    color: var(--color-text-secondary);
+    line-height: 1.5;
+}
+
+.live-inference-details dl {
+    margin: 10px 0;
+}
+
+.live-inference-details dl > div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 6px 12px;
+    padding: 6px 0;
+}
+
+.live-inference-details dt {
+    color: var(--color-text-secondary);
+}
+
+.live-inference-details dd {
+    margin: 0;
+}
+
 .live-monitoring-primary-grid {
     display: grid;
     grid-template-columns:
@@ -260,8 +304,8 @@
 
 .live-ai-status-panel
 .robot-info-list {
-    flex: 1 1 auto;
-    min-height: 0;
+    flex: 1 0 auto;
+    min-height: min-content;
 
     display: flex;
     flex-direction: column;
@@ -270,9 +314,9 @@
 
 .live-ai-status-panel
 .robot-info-row {
-    flex: 1 1 0;
-    min-height: 0;
-    padding: 0 16px;
+    flex: 1 0 auto;
+    min-height: 42px;
+    padding: 8px 16px;
 
     border-bottom-color:
         rgba(40, 63, 86, 0.32);

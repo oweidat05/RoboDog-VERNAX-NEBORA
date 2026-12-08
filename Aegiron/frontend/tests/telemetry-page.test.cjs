@@ -148,18 +148,59 @@ async function flush() {
   for (let i = 0; i < 20; i++) await Promise.resolve();
 }
 
-test("CSV keeps UTC, null cells, zero and all 20 fields, escaping quotes and commas", () => {
+test("CSV keeps UTC, null cells, zero and all 25 fields, escaping quotes and commas", () => {
   const { run, context } = setup();
   context.samples = [sample(1)];
   const lines = run("buildTelemetryCsv(samples)").split("\r\n");
   assert.equal(lines.length, 2);
-  assert.equal(lines[0].split(",").length, 20);
+  assert.equal(lines[0].split(",").length, 25);
   const cells = lines[1].split(",");
   assert.equal(cells[3], '"0"');
   assert.equal(cells[4], "");
   assert.equal(cells[16], '"72.5"');
   assert.match(cells[1], /Z"$/);
   assert.equal(run("escapeCsvValue('Sensor, \"A\"')"), '"Sensor, ""A"""');
+  assert.deepEqual(cells.slice(20), ['', '', '', '', '']);
+});
+test("runtime CSV columns preserve numbers and neutralize formula prefixes only for strings", () => {
+  const h = setup();
+  h.context.samples = [{ ...sample(1), orientation: { rollDeg: -2.5 },
+    robotState: { currentMode: '\t=2+2', temperatureC: -12.25 },
+    ai: { inferenceEngine: '@engine', processingTimeMs: 12.345, objectsDetected: 0 } }];
+  const [header, row] = h.run('buildTelemetryCsv(samples)').split('\r\n');
+  assert.deepEqual(header.split(',').slice(20), ['"robot_current_mode"', '"robot_temperature_c"',
+    '"ai_inference_engine"', '"ai_processing_time_ms"', '"ai_objects_detected"']);
+  const cells = row.split(',');
+  assert.equal(cells[3], '"-2.5"');
+  assert.deepEqual(cells.slice(20), ['"\'\t=2+2"', '"-12.25"', '"\'@engine"', '"12.345"', '"0"']);
+  for (const value of ['=engine', ' \t+engine', '\u0000-engine', '\r\n@engine', '-12.25']) {
+    h.context.value = value;
+    assert.equal(h.run('escapeCsvValue(value)'), '"\'' + value + '"');
+  }
+  h.context.value = -12.25;
+  assert.equal(h.run('escapeCsvValue(value)'), '"-12.25"');
+});
+test("raw runtime cells display literal text, nullable fields and recorded precision without current-age checks", () => {
+  const h = setup();
+  h.context.record = { ...sample(1), robotState: { currentMode: '<img src=x onerror=bad()>', temperatureC: -12.25 },
+    ai: { inferenceEngine: 'ONNX Runtime', processingTimeMs: 12.345, objectsDetected: 0 },
+    gps: { latitude: 1.123456, longitude: -2.654321 } };
+  const row = h.run('createTelemetryTableRow(record)');
+  assert.equal(row.children.length, 16);
+  assert.equal(row.children[8].textContent, '1.123456');
+  assert.equal(row.children[9].textContent, '-2.654321');
+  assert.deepEqual(row.children.slice(11).map(cell => cell.textContent),
+    ['<img src=x onerror=bad()>', '-12.25', 'ONNX Runtime', '12.345', '0']);
+  assert.equal(row.children[11].children.length, 0);
+  delete h.context.record.robotState; delete h.context.record.ai;
+  const empty = h.run('createTelemetryTableRow(record)');
+  assert.deepEqual(empty.children.slice(11).map(cell => cell.textContent), ['—', '—', '—', '—', '—']);
+  const html = readFileSync(join(__dirname, '../telemetry.html'), 'utf8');
+  const table = html.slice(html.indexOf('<table class="data-table telemetry-raw-table">'));
+  const headers = table.slice(0, table.indexOf('</thead>'));
+  assert.equal((headers.match(/<th scope="col">/g) ?? []).length, 16);
+  assert.equal((headers.match(/<col style=/g) ?? []).length, 16);
+  assert.match(table, /<td colspan="16">/);
 });
 test("download creates a UTF-8 CSV blob, keeps a direct link, and releases the previous URL", async () => {
   const h = setup();
@@ -261,7 +302,7 @@ test("table paging preserves snapshot and pauses periodic table requests", async
   await h.run("loadTelemetryTable(robot.id)");
   const panel = h.elements.get(".telemetry-raw-panel");
   const row = panel.querySelector("[data-telemetry-table-body]").children[0];
-  assert.equal(row.children.length, 11);
+  assert.equal(row.children.length, 16);
   assert.equal(row.children[1].textContent, "0");
   assert.equal(row.children[2].textContent, "—");
   h.run("changeTelemetryTablePage(1)");

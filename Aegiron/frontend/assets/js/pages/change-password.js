@@ -9,6 +9,8 @@
   const errorMessage = document.getElementById("change-password-error");
   const successMessage = document.getElementById("change-password-success");
   const apiHost = window.location.hostname || "127.0.0.1";
+  let submitting = false;
+  let outcomeUnknown = false;
 
 function apiUrl(path) {
   return `http://${apiHost}:3000${path}`;
@@ -48,18 +50,18 @@ function clearMessages() {
 }
 
 async function confirmPasswordChangeCompleted() {
-  const response = await fetch(apiUrl("/api/auth/me"), {
+  const { response, data } = await window.aegironAuthRequest.requestJson(apiUrl("/api/auth/me"), {
     method: "GET",
     credentials: "include",
     cache: "no-store",
   });
-  const data = await response.json().catch(() => ({}));
 
   return response.ok && data.user?.mustChangePassword === false;
 }
 
 async function handleChangePasswordSubmit(event) {
   event.preventDefault();
+  if (submitting || outcomeUnknown) return;
   clearMessages();
 
   const currentPassword = currentPasswordInput.value;
@@ -82,9 +84,11 @@ async function handleChangePasswordSubmit(event) {
   }
 
   setLoading(true);
+  submitting = true;
+  let changeConfirmed = false;
 
   try {
-    const response = await fetch(apiUrl("/api/auth/change-password"), {
+    const { response, data } = await window.aegironAuthRequest.requestJson(apiUrl("/api/auth/change-password"), {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -96,23 +100,24 @@ async function handleChangePasswordSubmit(event) {
         confirmPassword,
       }),
     });
-    const data = await response.json().catch(() => ({}));
+    if (response.status >= 500) throw Object.assign(new Error("Unconfirmed password change"), { outcomeUnknown: true });
 
     if (!response.ok) {
       showError(
-        data?.error?.message ||
-          "The password could not be changed. Please try again.",
+        window.aegironAuthRequest.errorMessage(data,
+          "The password could not be changed. Please try again."),
       );
       return;
     }
 
     if (data.user?.mustChangePassword !== false) {
-      showError("The server did not confirm completion of the password change.");
-      return;
+      throw Object.assign(new Error("Incomplete password change result"), { outcomeUnknown: true });
     }
+    changeConfirmed = true;
 
     if (!(await confirmPasswordChangeCompleted())) {
-      showError("The server still requires a password change.");
+      outcomeUnknown = true;
+      showError("The change was accepted, but this session could not be confirmed. Return to sign in before another change.");
       return;
     }
 
@@ -121,15 +126,15 @@ async function handleChangePasswordSubmit(event) {
     window.setTimeout(() => {
       window.location.replace("dashboard.html");
     }, 700);
-  } catch (_error) {
-    showError("Cannot connect to server (port 3000). Please try again.");
+  } catch (error) {
+    outcomeUnknown = changeConfirmed || error?.outcomeUnknown === true;
+    showError(outcomeUnknown
+      ? "The password change could not be confirmed. Do not submit it again. Return to sign in to verify the account."
+      : "Cannot connect to server (port 3000). Please try again.");
   } finally {
-    if (!successMessage.hidden) {
-      setLoading(false);
-      submitButton.disabled = true;
-    } else {
-      setLoading(false);
-    }
+    submitting = false;
+    setLoading(false);
+    if (outcomeUnknown || !successMessage.hidden) setFormDisabled(true);
   }
 }
 

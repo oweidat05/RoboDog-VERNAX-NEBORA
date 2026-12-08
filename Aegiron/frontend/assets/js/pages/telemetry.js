@@ -591,12 +591,20 @@ function createTelemetryTableRow(sample) {
     sample.gps?.latitude,
     sample.gps?.longitude,
     sample.gps?.altitudeM,
+    sample.robotState?.currentMode,
+    sample.robotState?.temperatureC,
+    sample.ai?.inferenceEngine,
+    sample.ai?.processingTimeMs,
+    sample.ai?.objectsDetected,
   ];
 
   for (const [index, value] of values.entries()) {
     const cell = document.createElement("td");
 
-    cell.textContent = Number.isFinite(value)
+    const isText = index === 10 || index === 12;
+    cell.textContent = isText
+      ? typeof value === "string" && value.trim() ? value : "—"
+      : Number.isFinite(value)
       ? value.toLocaleString("en-US", {
           useGrouping: false,
           maximumFractionDigits: index === 7 || index === 8 ? 6 : 3,
@@ -653,7 +661,7 @@ function renderTelemetryTable() {
     const row = document.createElement("tr");
     const cell = document.createElement("td");
 
-    cell.colSpan = 11;
+    cell.colSpan = 16;
 
     if (table.error) {
       cell.textContent = table.error;
@@ -705,7 +713,11 @@ function escapeCsvValue(value) {
     return "";
   }
 
-  const text = String(value);
+  let text = String(value);
+  // Protect spreadsheet text cells while keeping numeric measurements unchanged.
+  if (typeof value === "string" && /^[\s\u0000-\u001f\u007f]*[=+\-@]/.test(text)) {
+    text = "'" + text;
+  }
 
   return `"${text.replaceAll('"', '""')}"`;
 }
@@ -731,6 +743,11 @@ function buildTelemetryCsv(samples, includeHeader = true) {
     "distance_left_cm",
     "distance_right_cm",
     "distance_rear_cm",
+    "robot_current_mode",
+    "robot_temperature_c",
+    "ai_inference_engine",
+    "ai_processing_time_ms",
+    "ai_objects_detected",
   ];
   const rows = samples.map((sample) => [
     sample.id,
@@ -753,6 +770,11 @@ function buildTelemetryCsv(samples, includeHeader = true) {
     sample.distanceSensors?.leftCm,
     sample.distanceSensors?.rightCm,
     sample.distanceSensors?.rearCm,
+    sample.robotState?.currentMode,
+    sample.robotState?.temperatureC,
+    sample.ai?.inferenceEngine,
+    sample.ai?.processingTimeMs,
+    sample.ai?.objectsDetected,
   ]);
   return (includeHeader ? [headers, ...rows] : rows)
     .map((row) => row.map(escapeCsvValue).join(","))

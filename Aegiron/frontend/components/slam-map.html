@@ -1,0 +1,38 @@
+<article class="panel slam-map-panel" data-slam-map-panel aria-label="SLAM occupancy map">
+  <header class="panel-header">
+    <div class="panel-heading">
+      <h2 class="panel-title">SLAM Map</h2>
+      <span class="slam-map-state" data-slam-map-state>No Data</span>
+    </div>
+    <button type="button" class="panel-outline-control slam-map-refresh" data-slam-map-refresh disabled>Refresh map</button>
+  </header>
+  <div class="slam-map-body">
+    <div class="slam-map-visual">
+      <div class="slam-map-stage">
+        <canvas data-slam-map-canvas role="img" aria-label="No SLAM map available" hidden></canvas>
+        <p class="slam-map-message" data-slam-map-message role="status">No SLAM map available. Select a robot to view its saved map.</p>
+      </div>
+      <ul class="slam-map-legend" aria-label="Map legend">
+        <li><span class="slam-map-swatch slam-map-swatch--free" aria-hidden="true"></span>Free (0)</li>
+        <li><span class="slam-map-swatch slam-map-swatch--occupied" aria-hidden="true"></span>Occupied (100)</li>
+        <li><span class="slam-map-swatch slam-map-swatch--uncertain" aria-hidden="true"></span>Uncertain (1–99)</li>
+        <li><span class="slam-map-swatch slam-map-swatch--unknown" aria-hidden="true"></span>Unknown (−1)</li>
+        <li><span class="slam-map-swatch slam-map-swatch--pose" aria-hidden="true"></span>Fresh robot pose</li>
+      </ul>
+    </div>
+    <div class="slam-map-details">
+      <p class="slam-map-description">Local map coordinates in meters. Map-grid Y points up. Position values use the named local frame; the arrow shows heading within the grid.</p>
+      <dl class="slam-map-metadata">
+        <div><dt>Observed</dt><dd><time data-slam-map-observed>—</time></dd></div>
+        <div><dt>Received</dt><dd><time data-slam-map-received>—</time></dd></div>
+        <div><dt>Grid</dt><dd data-slam-map-grid>—</dd></div>
+        <div><dt>Resolution</dt><dd data-slam-map-resolution>—</dd></div>
+        <div><dt>Frame</dt><dd data-slam-map-frame>—</dd></div>
+        <div><dt>Origin</dt><dd data-slam-map-origin>—</dd></div>
+        <div><dt>Robot pose</dt><dd data-slam-map-pose>—</dd></div>
+      </dl>
+      <p class="slam-map-note" data-slam-map-note>Waiting for map data from the SLAM laptop.</p>
+      <p class="slam-map-error" data-slam-map-error role="alert" hidden></p>
+    </div>
+  </div>
+</article>

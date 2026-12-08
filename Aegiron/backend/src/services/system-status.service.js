@@ -313,7 +313,15 @@ export async function getRobotHeartbeatHistory(robotId) {
     subsystems: heartbeatRows,
   };
 }
-export async function createRobotSystemStatusSnapshot(robotId, payload) {
+export async function createRobotSystemStatusSnapshot(
+  robotId,
+  payload,
+  { databaseClient = prisma, statementTimeoutMs } = {},
+) {
+  if (statementTimeoutMs !== undefined &&
+      (!Number.isSafeInteger(statementTimeoutMs) || statementTimeoutMs < 1 || statementTimeoutMs > POSTGRES_INTEGER_MAX)) {
+    throw new Error("Snapshot statementTimeoutMs must be a positive PostgreSQL integer.");
+  }
   if (!isUuid(robotId)) {
     const error = new Error("Invalid robot ID.");
     error.status = 400;
@@ -426,8 +434,13 @@ export async function createRobotSystemStatusSnapshot(robotId, payload) {
     error.status = 400;
     throw error;
   }
-  return prisma.$transaction(
+  return databaseClient.$transaction(
     async (snapshotTransaction) => {
+      // Internal monitor calls bound SQL itself; Prisma's transaction timeout
+      // alone cannot cancel a query waiting for the snapshot advisory lock.
+      if (statementTimeoutMs !== undefined) {
+        await snapshotTransaction.$queryRaw`SELECT set_config('statement_timeout', ${String(statementTimeoutMs)}, true)`;
+      }
       await snapshotTransaction.$queryRaw`
       SELECT pg_advisory_xact_lock(
         71401,

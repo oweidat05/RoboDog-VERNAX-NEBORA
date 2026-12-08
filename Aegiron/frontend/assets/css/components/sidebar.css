@@ -78,6 +78,7 @@
   border-color: rgba(40, 90, 145, 0.36);
   box-shadow: none;
 }
+.sidebar-alert-badge[hidden] { display: none; }
 .sidebar-alert-badge {
   min-width: 20px;
   height: 20px;

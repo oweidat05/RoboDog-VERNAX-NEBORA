@@ -27,7 +27,16 @@ app.use(
     credentials: true,
   }),
 );
-app.use(express.json({ limit: "100kb" }));
+const defaultJson = express.json({ limit: "100kb" });
+app.use((request, response, next) => {
+  // These exact upload routes defer body parsing until after their existing access guards.
+  // Every other API route retains the existing 100 KiB JSON limit.
+  const snapshotUpload = request.method === "POST"
+    && /^\/api\/robots\/[^/]+\/detections\/[^/]+\/snapshot\/?$/i.test(request.path);
+  const slamUpload = request.method === "POST"
+    && /^\/api\/robots\/[^/]+\/slam\/maps\/?$/i.test(request.path);
+  return snapshotUpload || slamUpload ? next() : defaultJson(request, response, next);
+});
 app.use(cookieParser());
 app.use("/api/auth", authRouter);
 app.use("/api/robots", robotRouter);
@@ -46,20 +55,38 @@ app.use((_request, response) => {
     },
   });
 });
-app.use((error, _request, response, next) => {
-  console.error("Unhandled application error:", error);
+// Only these known parser categories can enter the log. Error objects may
+// contain request bodies, credentials, or values from the database.
+const requestErrorTypes = new Set([
+  "entity.parse.failed",
+  "entity.too.large",
+  "encoding.unsupported",
+  "charset.unsupported",
+  "request.aborted",
+  "request.size.invalid",
+]);
 
-  if (response.headersSent) {
-    next(error);
-    return;
-  }
-
+app.use((error, _request, response, _next) => {
   const statusCode =
     Number.isInteger(error.status) &&
     error.status >= 400 &&
     error.status <= 599
       ? error.status
       : 500;
+
+  console.error("Unhandled application error:", {
+    status: statusCode,
+    category: requestErrorTypes.has(error.type)
+      ? error.type
+      : statusCode >= 500 ? "application" : "request",
+    responseStarted: response.headersSent,
+  });
+
+  if (response.headersSent) {
+    // A response already in flight cannot be replaced with a JSON error.
+    response.destroy();
+    return;
+  }
 
   response.status(statusCode).json({
     error: {

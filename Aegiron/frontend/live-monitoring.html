@@ -19,6 +19,7 @@
 
     <link rel="stylesheet" href="assets/css/components/page-header.css" />
     <link rel="stylesheet" href="assets/css/components/panel.css" />
+    <link rel="stylesheet" href="assets/css/components/slam-map.css" />
     <link rel="stylesheet" href="assets/css/components/camera-feed.css" />
     <link rel="stylesheet" href="assets/css/components/alert-panel.css" />
     <link rel="stylesheet" href="assets/css/components/robot-info.css" />
@@ -29,8 +30,8 @@
     <link rel="stylesheet" href="assets/css/components/battery-indicator.css" />
 
     <link rel="stylesheet" href="assets/css/pages/live-monitoring.css" />
-    <script src="assets/js/components/camera-feed.js" defer></script>
 
+    <script src="assets/js/shared/auth-request.js" defer></script>
     <script src="assets/js/components/sidebar.js" defer></script>
     <script src="assets/js/components/component-loader.js" defer></script>
 
@@ -39,7 +40,16 @@
     <script src="assets/js/api/robot-api.js" defer></script>
     <script src="assets/js/shared/reading-utils.js" defer></script>
     <script src="assets/js/data/robot-data.js" defer></script>
+    <script src="assets/js/data/slam-map-data.js" defer></script>
+    <script src="assets/js/components/slam-map.js" defer></script>
+    <script src="assets/js/data/alert-data.js" defer></script>
+    <script src="assets/js/components/alert-widgets.js" defer></script>
+    <script src="assets/js/data/camera-data.js" defer></script>
+    <script src="assets/js/components/camera-stream.js" defer></script>
+    <script src="assets/js/components/camera-feed.js" defer></script>
+    <script src="assets/js/data/system-status-data.js" defer></script>
     <script src="assets/js/components/telemetry-widgets.js" defer></script>
+    <script src="assets/js/components/subsystem-status.js" defer></script>
     <script src="assets/js/pages/live-monitoring.js" defer></script>
     <script src="assets/js/components/system-meta.js" defer></script>
   </head>
@@ -59,10 +69,6 @@
             <h1 class="page-title">Live Monitoring</h1>
 
             <p class="page-subtitle live-status">
-              <span class="live-status-dot" aria-hidden="true"></span>
-
-              <span class="live-status-label"> LIVE </span>
-
               <span> Real-time surveillance and threat detection </span>
             </p>
           </div>
@@ -84,33 +90,22 @@
           >
             <header class="camera-panel-header">
               <div class="camera-panel-heading">
-                <span class="live-status-dot" aria-hidden="true"></span>
+                <span class="live-status-dot camera-live-dot" aria-hidden="true"></span>
 
-                <span class="live-status-label"> LIVE </span>
+                <span class="live-status-label camera-live-label">NO LIVE FEED</span>
 
                 <span class="camera-heading-divider" aria-hidden="true"></span>
 
                 <h2
                   class="camera-panel-title"
                   id="live-monitoring-camera-title"
+                  data-camera-title
                 >
-                  Camera 01 - Main Corridor
+                  Camera Feed
                 </h2>
               </div>
 
               <div class="camera-panel-actions">
-                <span class="camera-ai-alert">
-                  <img
-                    class="camera-ai-alert-icon"
-                    src="assets/icons/dashboard/warning.svg"
-                    alt=""
-                    width="18"
-                    height="18"
-                  />
-
-                  <span> AI DETECTION ACTIVE </span>
-                </span>
-
                 <button
                   class="camera-fullscreen-button camera-action-button"
                   type="button"
@@ -128,6 +123,7 @@
                   class="camera-action-button camera-capture-button"
                   type="button"
                   data-camera-capture
+                  disabled
                   aria-label="Capture current camera frame"
                 >
                   <img
@@ -141,16 +137,9 @@
               </div>
             </header>
             <div class="camera-feed-stage" data-stream-state="waiting">
-              <video
-                class="camera-feed-media"
+              <img class="camera-feed-media" data-camera-stream hidden
                 id="live-monitoring-camera-feed"
-                autoplay
-                muted
-                playsinline
-                aria-label="Live feed from Camera 01"
-              >
-                Your browser does not support live video.
-              </video>
+                alt="Camera feed; no camera selected" />
 
               <div
                 class="camera-feed-empty"
@@ -162,26 +151,22 @@
             </div>
             <footer class="camera-feed-footer">
               <div class="camera-feed-meta">
-                <span>CAM 01</span>
+                <span data-camera-code>No camera selected</span>
+                <span data-camera-name></span>
+                <button type="button" class="camera-reload-button" data-camera-reload disabled>Reload cameras</button>
 
                 <span class="camera-feed-online-dot" aria-hidden="true"></span>
 
-                <span data-camera-meta="resolution">1080p</span>
+                <span data-camera-meta="resolution">—</span>
 
                 <span class="camera-feed-separator" aria-hidden="true">
                   •
                 </span>
 
-                <span data-camera-meta="frame-rate">30 FPS</span>
+                <span data-camera-meta="frame-rate">— FPS</span>
               </div>
 
-              <time
-                class="camera-feed-timestamp"
-                data-live-datetime="full"
-                datetime="2026-08-29T16:30:00"
-              >
-                2026-08-29 16:30:00
-              </time>
+              <time class="camera-feed-timestamp" data-camera-frame-time title="Last frame received by this browser">No frame received</time>
             </footer>
           </article>
 
@@ -196,6 +181,18 @@
             </header>
 
             <dl class="robot-info-list">
+              <div class="robot-info-row" data-subsystem-code="robot-controller" data-status="no-data">
+                <dt class="robot-info-label">Robot Controller</dt>
+                <dd class="robot-info-value" data-subsystem-state>No Data</dd>
+              </div>
+              <div class="robot-info-row" data-subsystem-code="esp32-cam" data-status="no-data">
+                <dt class="robot-info-label">Camera Health</dt>
+                <dd class="robot-info-value" data-subsystem-state>No Data</dd>
+              </div>
+              <div class="robot-info-row" data-subsystem-code="controller-link" data-status="no-data">
+                <dt class="robot-info-label">Controller Link</dt>
+                <dd class="robot-info-value" data-subsystem-state>No Data</dd>
+              </div>
               <div class="robot-info-row">
                 <dt class="robot-info-label">
                   <img
@@ -209,9 +206,7 @@
                   <span>Current Mode</span>
                 </dt>
 
-                <dd class="robot-info-value robot-info-value-online">
-                  Walking
-                </dd>
+                <dd class="robot-info-value robot-info-value-unavailable" data-runtime-group="robotState" data-runtime-field="currentMode" title="Current reading unavailable.">No Data</dd>
               </div>
 
               <div class="robot-info-row" data-metric="robot-battery">
@@ -332,7 +327,7 @@
 
                 <dd class="robot-info-value robot-info-value-online" data-metric-value>—</dd>
               </div>
-              <div class="robot-info-row">
+              <div class="robot-info-row" data-subsystem-code="ai-worker" data-status="no-data">
                 <dt class="robot-info-label">
                   <img
                     class="robot-info-icon"
@@ -345,111 +340,14 @@
                   <span>AI Worker Status</span>
                 </dt>
 
-                <dd class="robot-info-value robot-info-value-online">
-                  Model Inference Running
-                </dd>
+                <dd class="robot-info-value" data-subsystem-state>No Data</dd>
               </div>
             </dl>
           </article>
 
-          <article
-            class="panel latest-alert-panel live-monitoring-alert-panel"
-            data-severity="critical"
-            aria-labelledby="active-ai-alert-title"
-          >
-            <header class="latest-alert-header">
-              <img
-                class="latest-alert-header-icon"
-                src="assets/icons/dashboard/bell.svg"
-                alt=""
-                width="18"
-                height="18"
-              />
-
-              <h2 class="latest-alert-title" id="active-ai-alert-title">
-                ACTIVE AI ALERT
-              </h2>
-            </header>
-
-            <div class="latest-alert-content">
-              <img
-                class="latest-alert-warning-icon"
-                src="assets/icons/dashboard/warning.svg"
-                alt=""
-                width="58"
-                height="58"
-              />
-
-              <p class="latest-alert-message">
-                Possible firearm-like object detected
-              </p>
-
-              <p class="latest-alert-confidence">
-                Confidence:
-                <strong>89%</strong>
-              </p>
-
-              <p class="latest-alert-description">
-                Human verification required
-              </p>
-            </div>
-            <dl class="live-alert-meta">
-              <div class="live-alert-meta-row">
-                <dt class="live-alert-meta-label">
-                  <img
-                    class="live-alert-meta-icon"
-                    src="assets/icons/dashboard/clock.svg"
-                    alt=""
-                    width="16"
-                    height="16"
-                  />
-
-                  <span>Detected At</span>
-                </dt>
-
-                <dd class="live-alert-meta-value">
-                  <time datetime="2026-08-29T16:32:17"> 16:32:17 </time>
-                </dd>
-              </div>
-
-              <div class="live-alert-meta-row">
-                <dt class="live-alert-meta-label">
-                  <img
-                    class="live-alert-meta-icon"
-                    src="assets/icons/dashboard/location.svg"
-                    alt=""
-                    width="16"
-                    height="16"
-                  />
-
-                  <span>Location</span>
-                </dt>
-
-                <dd class="live-alert-meta-value">Main Corridor</dd>
-              </div>
-
-              <div class="live-alert-meta-row">
-                <dt class="live-alert-meta-label">
-                  <img
-                    class="live-alert-meta-icon"
-                    src="assets/icons/dashboard/camera.svg"
-                    alt=""
-                    width="16"
-                    height="16"
-                  />
-
-                  <span>Camera</span>
-                </dt>
-
-                <dd class="live-alert-meta-value">Camera 01</dd>
-              </div>
-            </dl>
-
-            <div class="latest-alert-actions">
-              <button class="latest-alert-review-button" type="button">
-                Review Alert
-              </button>
-            </div>
+          <article class="latest-alert-panel live-monitoring-alert-panel" data-latest-alert data-severity="none" aria-label="Latest recorded AI alert">
+            <header class="latest-alert-header"><h2 class="latest-alert-title">Latest AI Alert</h2></header>
+            <div class="latest-alert-content" data-alert-content><p>Loading alerts…</p></div>
           </article>
         </section>
         <section
@@ -632,7 +530,7 @@
             </header>
 
             <dl class="robot-info-list">
-              <div class="robot-info-row">
+              <div class="robot-info-row" data-subsystem-code="ai-worker" data-status="no-data">
                 <dt class="robot-info-label">
                   <img
                     class="robot-info-icon"
@@ -642,12 +540,10 @@
                     height="18"
                   />
 
-                  <span>AI Model</span>
+                  <span>AI Worker</span>
                 </dt>
 
-                <dd class="robot-info-value robot-info-value-online">
-                  Running
-                </dd>
+                <dd class="robot-info-value" data-subsystem-state>No Data</dd>
               </div>
 
               <div class="robot-info-row">
@@ -663,7 +559,7 @@
                   <span>Inference Engine</span>
                 </dt>
 
-                <dd class="robot-info-value robot-info-value-online">Active</dd>
+                <dd class="robot-info-value robot-info-value-unavailable" data-runtime-group="ai" data-runtime-field="inferenceEngine" title="Current reading unavailable.">No Data</dd>
               </div>
 
               <div class="robot-info-row">
@@ -679,7 +575,7 @@
                   <span>Processing Time</span>
                 </dt>
 
-                <dd class="robot-info-value">128 ms</dd>
+                <dd class="robot-info-value robot-info-value-unavailable" data-runtime-group="ai" data-runtime-field="processingTimeMs" title="Current reading unavailable.">No Data</dd>
               </div>
 
               <div class="robot-info-row">
@@ -695,16 +591,36 @@
                   <span>Objects Detected</span>
                 </dt>
 
-                <dd class="robot-info-value">1</dd>
+                <dd class="robot-info-value robot-info-value-unavailable" data-runtime-group="ai" data-runtime-field="objectsDetected" title="Current reading unavailable.">No Data</dd>
               </div>
             </dl>
 
             <button
               class="panel-outline-control live-ai-details-button"
               type="button"
+              data-inference-details-toggle
+              aria-controls="live-inference-details"
+              aria-expanded="false"
             >
               View Inference Details
             </button>
+            <section
+              class="live-inference-details"
+              id="live-inference-details"
+              data-inference-details
+              aria-labelledby="live-inference-details-title"
+              hidden
+            >
+              <h3 id="live-inference-details-title">Last completed frame</h3>
+              <p data-inference-message role="status">No current inference data</p>
+              <dl>
+                <div><dt>Inference Engine</dt><dd data-inference-field="inferenceEngine">No Data</dd></div>
+                <div><dt>Processing Time</dt><dd data-inference-field="processingTimeMs">No Data</dd></div>
+                <div><dt>Objects Detected</dt><dd data-inference-field="objectsDetected">No Data</dd></div>
+                <div><dt>Frame observed</dt><dd><time data-inference-observed>—</time></dd></div>
+              </dl>
+              <p>The engine is the runtime used to analyze this frame. The object count describes this frame and includes zero detections.</p>
+            </section>
           </article>
 
           <article
@@ -736,38 +652,20 @@
                   id="live-camera-select"
                   name="camera"
                 >
-                  <option value="camera-01">Camera 01</option>
+                  <option value="">No camera selected</option>
                 </select>
               </div>
 
               <div class="live-feed-control">
                 <label for="live-resolution-select"> Resolution </label>
 
-                <select
-                  class="live-feed-select"
-                  id="live-resolution-select"
-                  name="resolution"
-                >
-                  <option value="720p">720p</option>
-
-                  <option value="1080p" selected>1080p</option>
-                </select>
+                <select class="live-feed-select" id="live-resolution-select" disabled title="Camera settings are not connected yet"><option>From live stream</option></select>
               </div>
 
               <div class="live-feed-control">
                 <label for="live-frame-rate-select"> Frame Rate </label>
 
-                <select
-                  class="live-feed-select"
-                  id="live-frame-rate-select"
-                  name="frameRate"
-                >
-                  <option value="15">15 FPS</option>
-
-                  <option value="30" selected>30 FPS</option>
-
-                  <option value="60">60 FPS</option>
-                </select>
+                <select class="live-feed-select" id="live-frame-rate-select" disabled title="Camera settings are not connected yet"><option>From live stream</option></select>
               </div>
 
               <button
@@ -782,6 +680,10 @@
               </button>
             </form>
           </article>
+        </section>
+        <section class="slam-map-container" aria-label="Local SLAM mapping"
+          data-component-src="components/slam-map.html" data-component-name="slam-map">
+          <p class="slam-map-message" role="status">Loading SLAM map panel…</p>
         </section>
       </main>
     </div>

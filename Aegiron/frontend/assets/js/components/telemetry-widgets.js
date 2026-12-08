@@ -282,8 +282,107 @@
       );
     }
   }
+  function inferenceFrame(snapshot) {
+    const engine = global.aegironReadings.getFreshTextReading(
+      snapshot, "ai", "inferenceEngine", 100,
+    );
+    const processingTime = reading(snapshot, "ai", "processingTimeMs");
+    const objects = reading(snapshot, "ai", "objectsDetected");
+    const metadata = snapshot?.telemetry?.fieldMetadata?.ai;
+    const fields = ["inferenceEngine", "processingTimeMs", "objectsDetected"];
+    const frame = metadata?.inferenceEngine;
+    if (
+      engine === null || processingTime === null ||
+      processingTime < 0 || processingTime > 9999999.999 ||
+      !Number.isSafeInteger(objects) || objects < 0 || objects > 2147483647 ||
+      !Number.isSafeInteger(frame?.sampleId) || frame.sampleId <= 0 ||
+      fields.some((field) => {
+        const value = metadata?.[field];
+        return value?.sampleId !== frame.sampleId ||
+          value?.observedAt !== frame.observedAt ||
+          value?.receivedAt !== frame.receivedAt;
+      })
+    ) return null;
+    return {
+      inferenceEngine: engine,
+      processingTimeMs: processingTime,
+      objectsDetected: objects,
+      observedAt: frame.observedAt,
+    };
+  }
+
+  function runtimeValue(group, field, snapshot, frame) {
+    if (group === "ai") {
+      if (!frame) return null;
+      if (field === "inferenceEngine") return frame.inferenceEngine;
+      if (field === "processingTimeMs") return `${frame.processingTimeMs.toFixed(3)} ms`;
+      if (field === "objectsDetected") return String(frame.objectsDetected);
+    }
+    if (group === "robotState" && field === "currentMode") {
+      return global.aegironReadings.getFreshTextReading(
+        snapshot, group, field, 50,
+      );
+    }
+    if (group === "robotState" && field === "temperatureC") {
+      const value = reading(snapshot, group, field);
+      return value !== null && value >= -273.15 && value <= 9999.99
+        ? `${value.toFixed(2)}°C`
+        : null;
+    }
+    return null;
+  }
+
+  function runtime(root, snapshot, previousSnapshot) {
+    const frame = inferenceFrame(snapshot);
+    for (const node of root.querySelectorAll("[data-runtime-group]")) {
+      const value = runtimeValue(
+        node.dataset.runtimeGroup, node.dataset.runtimeField, snapshot, frame,
+      );
+      node.textContent = value ?? "No Data";
+      node.dataset.available = String(value !== null);
+      node.classList.toggle("robot-info-value-unavailable", value === null);
+      if (value === null) node.setAttribute("title", "Current reading unavailable.");
+      else node.removeAttribute("title");
+    }
+
+    const panel = root.querySelector("[data-inference-details]");
+    if (!panel) return;
+    const buttons = root.querySelectorAll("[data-inference-details-toggle]");
+    // A cleared response or robot change must not retain the previous robot's panel.
+    if (previousSnapshot && (
+      previousSnapshot.robot?.id !== snapshot?.robot?.id ||
+      (previousSnapshot.telemetry && !snapshot?.telemetry)
+    )) {
+      panel.hidden = true;
+      buttons.forEach((button) => button.setAttribute("aria-expanded", "false"));
+    }
+    text(root, "[data-inference-message]", frame
+      ? "Readings from the last completed frame."
+      : "No current inference data");
+    for (const node of panel.querySelectorAll("[data-inference-field]")) {
+      node.textContent = runtimeValue("ai", node.dataset.inferenceField, snapshot, frame)
+        ?? "No Data";
+    }
+    for (const node of panel.querySelectorAll("[data-inference-observed]")) {
+      node.textContent = frame ? new Date(frame.observedAt).toLocaleString("en-GB") : "—";
+      if (frame) node.setAttribute("datetime", frame.observedAt);
+      else node.removeAttribute("datetime");
+    }
+    for (const button of buttons) {
+      if (boundButtons.has(button)) continue;
+      boundButtons.add(button);
+      button.addEventListener("click", () => {
+        // Check age at interaction time as well as on the display timer.
+        runtime(root, snapshots.get(root));
+        panel.hidden = !panel.hidden;
+        button.setAttribute("aria-expanded", String(!panel.hidden));
+      });
+    }
+  }
   function render(root, snapshot) {
-    snapshots.set(root, snapshot);
+    const previousSnapshot = snapshots.get(root);
+    // Preserve selection/response transitions even when a page reuses its state object.
+    snapshots.set(root, snapshot ? { ...snapshot } : snapshot);
     percentage(
       root,
       snapshot,
@@ -312,6 +411,7 @@
     distances(root, snapshot);
     gps(root, snapshot);
     lastUpdate(root, snapshot);
+    runtime(root, snapshot, previousSnapshot);
   }
 
   global.aegironTelemetryWidgets = Object.freeze({ render });

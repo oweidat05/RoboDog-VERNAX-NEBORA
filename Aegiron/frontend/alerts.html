@@ -30,16 +30,19 @@
     <link rel="stylesheet" href="assets/css/components/pagination.css" />
     <link rel="stylesheet" href="assets/css/pages/alerts.css" />
 
+    <script src="assets/js/shared/auth-request.js" defer></script>
     <script src="assets/js/components/sidebar.js" defer></script>
 
     <script src="assets/js/components/component-loader.js" defer></script>
 
     <script src="assets/js/components/live-datetime.js" defer></script>
 
-    <script src="assets/js/pages/alerts.js" defer></script>
     <script src="assets/js/api/robot-api.js" defer></script>
     <script src="assets/js/shared/reading-utils.js" defer></script>
     <script src="assets/js/data/robot-data.js" defer></script>
+    <script src="assets/js/data/alert-data.js" defer></script>
+    <script src="assets/js/components/alert-widgets.js" defer></script>
+    <script src="assets/js/pages/alerts.js" defer></script>
     <script src="assets/js/components/system-meta.js" defer></script>
   </head>
 
@@ -88,19 +91,8 @@
             </div>
 
             <div class="alerts-filter-field">
-              <label> Date Range </label>
-
-              <button
-                class="alerts-date-button"
-                type="button"
-                data-date-range-button
-              >
-                <span class="alerts-calendar-icon" aria-hidden="true"></span>
-
-                <span> May 20, 2025 – May 20, 2025 </span>
-
-                <span class="alerts-chevron" aria-hidden="true"></span>
-              </button>
+              <label for="alert-range">Created</label>
+              <select id="alert-range"><option value="">All time</option><option value="24h">Last 24 hours</option><option value="7d">Last 7 days</option></select>
             </div>
 
             <div class="alerts-filter-field">
@@ -111,7 +103,7 @@
 
                 <option value="high">High: 80% – 100%</option>
 
-                <option value="medium">Medium: 60% – 79%</option>
+                <option value="medium">Medium: 60% – below 80%</option>
 
                 <option value="low">Low: Below 60%</option>
               </select>
@@ -125,7 +117,7 @@
               <span class="alerts-search-icon" aria-hidden="true"></span>
 
               <input
-                id="alert-search"
+                id="alert-search" maxlength="100"
                 name="search"
                 type="search"
                 placeholder="Search Alerts"
@@ -165,11 +157,7 @@
                 >—</strong
               >
 
-              <p class="alerts-summary-change">
-                <span class="alerts-summary-trend"> ↑ 18% </span>
-
-                <span>vs yesterday</span>
-              </p>
+              <p class="alerts-summary-change">All recorded alerts for this robot</p>
             </div>
           </article>
 
@@ -195,11 +183,7 @@
                 >—</strong
               >
 
-              <p class="alerts-summary-change">
-                <span class="alerts-summary-trend"> ↑ 7% </span>
-
-                <span>vs yesterday</span>
-              </p>
+              <p class="alerts-summary-change">All recorded alerts for this robot</p>
             </div>
           </article>
 
@@ -223,11 +207,7 @@
                 >—</strong
               >
 
-              <p class="alerts-summary-change">
-                <span class="alerts-summary-trend"> ↓ 6% </span>
-
-                <span>vs yesterday</span>
-              </p>
+              <p class="alerts-summary-change">All recorded alerts for this robot</p>
             </div>
           </article>
 
@@ -249,11 +229,7 @@
                 >—</strong
               >
 
-              <p class="alerts-summary-change">
-                <span class="alerts-summary-trend"> ↑ 12% </span>
-
-                <span>vs yesterday</span>
-              </p>
+              <p class="alerts-summary-change">All recorded alerts for this robot</p>
             </div>
           </article>
 
@@ -276,11 +252,7 @@
                 >—</strong
               >
 
-              <p class="alerts-summary-change">
-                <span class="alerts-summary-trend"> ↓ 3% </span>
-
-                <span>vs yesterday</span>
-              </p>
+              <p class="alerts-summary-change">All recorded alerts for this robot</p>
             </div>
           </article>
         </section>
@@ -294,6 +266,7 @@
             </h2>
 
             <div class="alerts-table-controls">
+              <button class="action-button alerts-export-button" type="button" data-alerts-refresh disabled>Refresh</button>
               <label class="toggle-field alerts-auto-refresh">
                 <span>Auto Refresh</span>
 
@@ -313,11 +286,11 @@
               <button
                 class="action-button alerts-export-button"
                 type="button"
-                data-alerts-export
+                data-alerts-export disabled
               >
                 <span class="alerts-export-icon" aria-hidden="true"></span>
 
-                <span>Export</span>
+                <span>Export page</span>
               </button>
             </div>
           </header>
@@ -338,7 +311,7 @@
 
                   <th scope="col" aria-sort="descending">
                     <span class="alerts-sort-label">
-                      <span>Time Detected</span>
+                      <span>Created</span>
 
                       <svg viewBox="0 0 16 16" aria-hidden="true">
                         <path d="M4 6L8 2L12 6"></path>
@@ -359,7 +332,7 @@
                 </tr>
               </thead>
 
-              <tbody data-alerts-table-body></tbody>
+              <tbody data-alerts-table-body><tr><td colspan="8">Loading alerts…</td></tr></tbody>
             </table>
           </div>
 
@@ -368,89 +341,14 @@
               class="pagination-summary alerts-results-summary"
               data-results-summary
             >
-              Showing 1 to 10 of 128 alerts
+              Loading alerts…
             </p>
 
             <nav
               class="pagination alerts-pagination"
               aria-label="Alerts pages"
               data-alerts-pagination
-            >
-              <button
-                class="pagination-button pagination-arrow alerts-page-button alerts-page-arrow"
-                type="button"
-                aria-label="Previous page"
-                data-page-previous
-                disabled
-              >
-                ‹
-              </button>
-
-              <button
-                class="pagination-button alerts-page-button"
-                type="button"
-                aria-current="page"
-                data-page="1"
-              >
-                1
-              </button>
-
-              <button
-                class="pagination-button alerts-page-button"
-                type="button"
-                data-page="2"
-              >
-                2
-              </button>
-
-              <button
-                class="pagination-button alerts-page-button"
-                type="button"
-                data-page="3"
-              >
-                3
-              </button>
-
-              <button
-                class="pagination-button alerts-page-button"
-                type="button"
-                data-page="4"
-              >
-                4
-              </button>
-
-              <button
-                class="pagination-button alerts-page-button"
-                type="button"
-                data-page="5"
-              >
-                5
-              </button>
-
-              <span
-                class="pagination-ellipsis alerts-page-ellipsis"
-                aria-hidden="true"
-              >
-                …
-              </span>
-
-              <button
-                class="pagination-button alerts-page-button"
-                type="button"
-                data-page="13"
-              >
-                13
-              </button>
-
-              <button
-                class="pagination-button pagination-arrow alerts-page-button alerts-page-arrow"
-                type="button"
-                aria-label="Next page"
-                data-page-next
-              >
-                ›
-              </button>
-            </nav>
+            ></nav>
 
             <label class="pagination-page-size alerts-page-size">
               <span>Rows per page</span>

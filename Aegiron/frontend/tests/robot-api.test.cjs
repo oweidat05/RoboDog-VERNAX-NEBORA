@@ -9,6 +9,39 @@ const apiSource = readFileSync(
   "utf8",
 );
 
+test("camera API encodes the robot ID, includes the session and validates camera records", async () => {
+  let payload = { cameras: [{ id: "cam-1", code: "CAM-1", name: "Camera" }] };
+  let status = 200;
+  let requestedUrl, requestOptions;
+  const window = {
+    location: { hostname: "127.0.0.1", href: "" }, AbortController,
+    setTimeout: () => 1, clearTimeout() {},
+    async fetch(url, options) {
+      requestedUrl = url; requestOptions = options;
+      return { status, ok: status === 200, json: async () => payload };
+    },
+  };
+  vm.runInNewContext(apiSource, { window });
+  const request = () => window.aegironRobotApi.getRobotCameras("robot/one");
+  assert.equal((await request())[0].id, "cam-1");
+  assert.equal(requestedUrl, "http://127.0.0.1:3000/api/robots/robot%2Fone/cameras");
+  assert.equal(requestOptions.credentials, "include");
+  payload = { cameras: [] };
+  assert.equal((await request()).length, 0);
+  for (const invalid of [
+    {}, { cameras: null }, { cameras: [null] },
+    { cameras: [{ id: "cam", code: "", name: "Camera" }] },
+    { cameras: [{ id: "cam", code: "C", name: 10 }] },
+    { cameras: Array(2).fill({ id: "cam", code: "C", name: "Camera" }) },
+  ]) {
+    payload = invalid;
+    await assert.rejects(request(), (error) => error.code === "INVALID_CAMERAS_RESPONSE");
+  }
+  status = 401;
+  assert.equal(await request(), null);
+  assert.equal(window.location.href, "index.html");
+});
+
 test("robot API requests fresh authenticated data and clears its timeout", async () => {
   let requestedUrl;
   let requestOptions;

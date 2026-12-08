@@ -12,6 +12,7 @@
   function getSnapshot() {
     return {
       ...state,
+      error: state.error ? { ...state.error } : null,
     };
   }
   const REFRESH_INTERVAL_MS = 5_000;
@@ -66,7 +67,7 @@
         throw error;
       }
 
-      const robots = await global.aegironRobotApi.getRobots();
+      const robots = await global.aegironRobotApi.getRobots({ throwOnUnauthorized: true });
       if (!isCurrent()) return;
       robotListLoaded = true;
 
@@ -108,7 +109,7 @@
       }
       state.telemetry = null;
       state.freshness = null;
-      state.error = error?.message || "Unable to load robot data.";
+      state.error = global.aegironRobotApi.normalizeDataError(error, "Unable to load robot data.");
       state.hasLoaded = true;
       if (error?.status === 401 || error?.status === 403) {
         accessBlocked = true;
@@ -152,6 +153,7 @@
   }
 
   function selectRobot(robotId) {
+    if (accessBlocked) return;
     const nextId = typeof robotId === "string" ? robotId.trim() || null : null;
     if (nextId === selectedRobotId) return;
     selectedRobotId = nextId;

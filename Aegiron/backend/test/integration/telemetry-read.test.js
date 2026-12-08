@@ -31,6 +31,8 @@ async function queryFixture(records, query) {
           robot_battery_pct numeric, robot_battery_voltage_v numeric,
           controller_battery_pct numeric, controller_battery_voltage_v numeric,
           communication_quality_pct numeric, ai_inference_load_pct numeric,
+          robot_current_mode varchar(50), robot_temperature_c numeric,
+          ai_inference_engine varchar(100), ai_processing_time_ms numeric, ai_objects_detected integer,
           latitude numeric, longitude numeric, altitude_m numeric,
           gps_satellite_count integer,
           ultrasonic_front_cm numeric, ultrasonic_left_cm numeric,
@@ -98,6 +100,70 @@ test("PostgreSQL: latest and history preserve empty results", async () => {
   assert.deepEqual(await queryFixture([], buildTelemetryHistoryReadQuery(
     ROBOT, new Date(START), new Date(START + 3600_000), 4,
   )), []);
+});
+
+test("PostgreSQL: partial runtime messages retain strings, zero counts and original freshness", async () => {
+  const records = [
+    record(1, 1, { robot_current_mode: "manual", robot_temperature_c: 0 }),
+    record(2, 2, { ai_inference_engine: "ONNX Runtime", ai_processing_time_ms: 0, ai_objects_detected: 0 }),
+    record(3, 3, { latitude: 31.95, longitude: 35.91 }),
+    record(4, 4, { robot_current_mode: null, robot_temperature_c: null, ai_inference_engine: null }),
+    record(5, 62, { robot_current_mode: "standby" }),
+    record(99, 63, { robot_id: OTHER_ROBOT, robot_current_mode: "other", ai_inference_engine: "Other engine" }),
+  ];
+  const [row] = await queryFixture(records, buildLatestTelemetryReadQuery(ROBOT));
+  const result = formatTelemetryReadRow(row, { evaluatedAt: new Date(START + 63_000) });
+  assert.equal(result.id, 5);
+  assert.deepEqual(result.robotState, { currentMode: "standby", temperatureC: 0 });
+  assert.equal(result.fieldMetadata.robotState.currentMode.sampleId, 5);
+  assert.equal(result.fieldMetadata.robotState.currentMode.isStale, false);
+  assert.equal(result.fieldMetadata.robotState.temperatureC.sampleId, 1);
+  assert.equal(result.fieldMetadata.robotState.temperatureC.isStale, true);
+  assert.deepEqual(result.ai, {
+    inferenceLoadPercentage: null, inferenceEngine: "ONNX Runtime", processingTimeMs: 0, objectsDetected: 0,
+  });
+  for (const field of ["inferenceEngine", "processingTimeMs", "objectsDetected"]) {
+    assert.equal(result.fieldMetadata.ai[field].sampleId, 2);
+    assert.equal(result.fieldMetadata.ai[field].observedAt, records[1].observed_at);
+    assert.equal(result.fieldMetadata.ai[field].isStale, true);
+  }
+  assert.equal(result.gps.latitude, 31.95);
+});
+
+test("PostgreSQL: runtime history keeps frame provenance and leaves unobserved buckets empty", async () => {
+  const records = [
+    record(1, 1, { robot_current_mode: "manual", robot_temperature_c: 41.25 }),
+    record(2, 2, { ai_inference_engine: "ONNX Runtime", ai_processing_time_ms: 0, ai_objects_detected: 0 }),
+    record(3, 9, { robot_current_mode: "standby" }),
+    record(4, 10, { latitude: 31.95, longitude: 35.91 }),
+    record(5, 21, { ai_inference_engine: "TensorRT", ai_processing_time_ms: 12.125, ai_objects_detected: 2 }),
+  ];
+  const rows = await queryFixture(records, buildTelemetryHistoryReadQuery(
+    ROBOT, new Date(START), new Date(START + 30_000), 10,
+  ));
+  assert.deepEqual(rows.map(row => row.bucketIndex), [0, 1, 2]);
+  const [first, second, third] = rows.map(row => formatTelemetryReadRow(row));
+  assert.deepEqual(first.robotState, { currentMode: "standby", temperatureC: 41.25 });
+  assert.equal(first.fieldMetadata.robotState.currentMode.sampleId, 3);
+  assert.equal(first.fieldMetadata.robotState.temperatureC.sampleId, 1);
+  assert.equal(first.ai.inferenceEngine, "ONNX Runtime");
+  assert.equal(first.ai.processingTimeMs, 0);
+  assert.equal(first.ai.objectsDetected, 0);
+  assert.equal(first.fieldMetadata.ai.objectsDetected.sampleId, 2);
+  assert.equal(Object.hasOwn(first.fieldMetadata.ai.inferenceEngine, "isStale"), false);
+  assert.deepEqual(second.robotState, { currentMode: null, temperatureC: null });
+  assert.equal(second.ai.inferenceEngine, null);
+  assert.equal(second.ai.processingTimeMs, null);
+  assert.equal(second.ai.objectsDetected, null);
+  assert.equal(second.fieldMetadata.ai.objectsDetected, null);
+  assert.equal(third.robotState.currentMode, null);
+  assert.equal(third.ai.inferenceEngine, "TensorRT");
+  assert.equal(third.ai.processingTimeMs, 12.125);
+  assert.equal(third.ai.objectsDetected, 2);
+  for (const field of ["inferenceEngine", "processingTimeMs", "objectsDetected"]) {
+    assert.equal(third.fieldMetadata.ai[field].sampleId, 5);
+    assert.equal(third.fieldMetadata.ai[field].observedAt, records[4].observed_at);
+  }
 });
 
 test("PostgreSQL: an unaligned 24-hour window stays within the chart point limit", async () => {

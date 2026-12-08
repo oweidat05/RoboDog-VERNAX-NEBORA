@@ -227,6 +227,22 @@
   opacity: 0.55;
 }
 
+.users-table {
+  min-width: 52rem;
+}
+
+.users-table th {
+  white-space: normal;
+}
+
+.users-table th:last-child {
+  width: 22%;
+}
+
+.users-table td:nth-child(-n + 2) {
+  overflow-wrap: anywhere;
+}
+
 .user-table-empty {
   padding: 32px;
   text-align: center;

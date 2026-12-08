@@ -35,6 +35,7 @@
     <link rel="stylesheet" href="assets/css/components/location-panel.css" />
     <link rel="stylesheet" href="assets/css/pages/telemetry.css" />
 
+    <script src="assets/js/shared/auth-request.js" defer></script>
     <script src="assets/js/components/sidebar.js" defer></script>
 
     <script src="assets/js/components/component-loader.js" defer></script>
@@ -43,6 +44,8 @@
     <script src="assets/js/api/robot-api.js" defer></script>
     <script src="assets/js/shared/reading-utils.js" defer></script>
     <script src="assets/js/data/robot-data.js" defer></script>
+    <script src="assets/js/data/alert-data.js" defer></script>
+    <script src="assets/js/components/alert-widgets.js" defer></script>
     <script src="assets/js/components/telemetry-widgets.js" defer></script>
     <script src="assets/js/shared/telemetry-history.js" defer></script>
     <script src="assets/js/pages/telemetry.js" defer></script>
@@ -1180,6 +1183,11 @@
                     <col style="width: 105px" />
                     <col style="width: 105px" />
                     <col style="width: 76px" />
+                    <col style="width: 110px" />
+                    <col style="width: 100px" />
+                    <col style="width: 140px" />
+                    <col style="width: 120px" />
+                    <col style="width: 100px" />
                   </colgroup>
 
                   <thead>
@@ -1195,12 +1203,17 @@
                       <th scope="col">Latitude</th>
                       <th scope="col">Longitude</th>
                       <th scope="col">Altitude (m)</th>
+                      <th scope="col">Current Mode</th>
+                      <th scope="col">Temperature (°C)</th>
+                      <th scope="col">Inference Engine</th>
+                      <th scope="col">Processing Time (ms)</th>
+                      <th scope="col">Objects Detected</th>
                     </tr>
                   </thead>
 
                   <tbody data-telemetry-table-body>
                     <tr>
-                      <td colspan="11">
+                      <td colspan="16">
                         Telemetry records have not been loaded yet.
                       </td>
                     </tr>

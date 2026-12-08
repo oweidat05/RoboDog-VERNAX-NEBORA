@@ -38,6 +38,10 @@ function setup(page, allowed = true) {
     setAttribute(k, v) {
       this.attributes[k] = v;
     },
+    removeAttribute(k) {
+      delete this.attributes[k];
+    },
+    classList: { toggle() {} },
   });
   const label = node();
   const code = node();
@@ -51,6 +55,14 @@ function setup(page, allowed = true) {
       })[selector],
   };
   const healthCodes = ["robot-controller", "esp32-cam", "ai-worker", "controller-link"];
+  const runtimeFields = page === "dashboard"
+    ? [["robotState", "currentMode"], ["robotState", "temperatureC"]]
+    : page === "live-monitoring"
+      ? [["robotState", "currentMode"], ...["inferenceEngine", "processingTimeMs", "objectsDetected"].map(field => ["ai", field])]
+      : [];
+  const runtimeNodes = runtimeFields.map(([group, field]) => {
+    const value = node(); value.dataset.runtimeGroup = group; value.dataset.runtimeField = field; return value;
+  });
   const statusCards = healthCodes.map((code) => {
     const label = node();
     const description = node();
@@ -67,7 +79,8 @@ function setup(page, allowed = true) {
       selector === "[data-system-meta-container]" ? header : null,
     querySelectorAll: (selector) =>
       selector === "[data-system-meta-container]" ? [header]
-        : page === "dashboard" && selector === "[data-subsystem-code]" ? statusCards : [],
+        : selector === "[data-runtime-group]" ? runtimeNodes
+        : ["dashboard", "live-monitoring"].includes(page) && selector === "[data-subsystem-code]" ? statusCards : [],
     getElementById() {
       return null;
     },
@@ -88,6 +101,7 @@ function setup(page, allowed = true) {
       if (failure === "latest") throw Error("offline");
       const timestamp = new Clock().toISOString();
       const metadata = {
+        sampleId: calls.latest,
         observedAt: timestamp,
         receivedAt: timestamp,
         isStale: false,
@@ -99,9 +113,13 @@ function setup(page, allowed = true) {
           robotId: id,
           communication: { qualityPercentage: quality },
           distanceSensors: { frontCm: 55 },
+          robotState: { currentMode: `Mode ${id}`, temperatureC: 0 },
+          ai: { inferenceEngine: "ONNX Runtime", processingTimeMs: 0, objectsDetected: 0 },
           fieldMetadata: {
             communication: { qualityPercentage: metadata },
             distanceSensors: { frontCm: metadata },
+            robotState: { currentMode: metadata, temperatureC: metadata },
+            ai: { inferenceEngine: metadata, processingTimeMs: metadata, objectsDetected: metadata },
           },
         },
       };
@@ -181,6 +199,8 @@ function setup(page, allowed = true) {
     Date: Clock,
     console: { error: (...args) => errors.push(args), info() {}, log() {} },
   });
+  vm.runInContext(source("api/robot-api.js"), context);
+  window.aegironRobotApi = { ...window.aegironRobotApi, ...api };
   for (const name of [
     "shared/reading-utils.js",
     "shared/telemetry-history.js",
@@ -204,6 +224,7 @@ function setup(page, allowed = true) {
     timers,
     api,
     statusCards,
+    runtimeNodes,
 
     run: (code) => vm.runInContext(code, context),
 
@@ -229,8 +250,29 @@ function setup(page, allowed = true) {
   };
 }
 
-for (const page of ["dashboard", "system-status"]) {
-  const currentStates = (h) => page === "dashboard"
+for (const page of ["dashboard", "live-monitoring"]) {
+  test(`${page} renders shared runtime values, expires locally and follows robot selection without field requests`, async () => {
+    const h = setup(page); await flush();
+    assert.deepEqual(h.runtimeNodes.map(node => node.textContent), page === "dashboard"
+      ? ["Mode a", "0.00°C"] : ["Mode a", "ONNX Runtime", "0.000 ms", "0"]);
+    assert.equal(h.calls.latest, 1);
+    await h.tick(60_000); await h.tick(1000);
+    assert.ok(h.runtimeNodes.every(node => node.textContent === "No Data"));
+    assert.equal(h.calls.latest, 1, "local runtime expiry must not fetch telemetry");
+    h.window.aegironRobotData.selectRobot("b");
+    assert.ok(h.runtimeNodes.every(node => node.textContent === "No Data"));
+    await flush();
+    assert.equal(h.runtimeNodes[0].textContent, "Mode b");
+    assert.equal(h.calls.latest, 2);
+    h.fail("latest"); await h.tick(); await h.tick(1000);
+    assert.ok(h.runtimeNodes.every(node => node.textContent === "No Data"));
+    assert.equal(h.calls.latest, 3);
+    assert.equal(h.errors.length, 0);
+  });
+}
+
+for (const page of ["dashboard", "system-status", "live-monitoring"]) {
+  const currentStates = (h) => page !== "system-status"
     ? h.statusCards.map((card) => card.dataset.status)
     : JSON.parse(h.run("JSON.stringify(systemStatusData.subsystems.filter(s => s.code !== 'ultrasonic-sensors').map(s => s.status))"));
 
