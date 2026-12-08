@@ -4,6 +4,7 @@ import { test, mock } from "node:test";
 process.env.FRONTEND_ORIGIN = "http://127.0.0.1:5500";
 let parsedCalls = 0;
 mock.module(new URL("../src/middleware/auth.middleware.js", import.meta.url), { namedExports: {
+  optionalAuth: (_request, _response, next) => next(),
   requireAuth: (request, response, next) => {
     const role = request.get("X-Test-Role");
     if (!role) return response.status(401).json({ error: { code: "UNAUTHORIZED" } });

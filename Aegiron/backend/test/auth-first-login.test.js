@@ -102,6 +102,7 @@ function createMockDatabase(users) {
         $queryRaw: async () => [],
         user: userModel,
         authSession: authSessionModel,
+        passwordResetToken: { async updateMany() { return { count: 0 }; } },
       }),
   };
 }

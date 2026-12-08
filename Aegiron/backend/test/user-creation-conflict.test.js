@@ -77,3 +77,22 @@ test("creation controller exposes only the stable username conflict message", as
   assert.equal(response.statusCode, 409);
   assert.deepEqual(response.body, { error: { code: "USERNAME_TAKEN", message: "Username is already taken." } });
 });
+
+test("email uniqueness races use their own stable 409 without changing unrelated failures", async () => {
+  const emailInput = { ...input, email: "  FIXTURE@EXAMPLE.TEST " };
+  for (const meta of [
+    { target: ["email"] }, { target: "users_email_key" },
+    { driverAdapterError: { cause: { constraint: { fields: ["email"] } } } },
+    { driverAdapterError: { cause: { constraint: { index: "users_email_key" } } } },
+  ]) {
+    fixture = { findUnique: async () => null,
+      create: async () => { throw Object.assign(new Error("private email index detail"), { code: "P2002", meta }); } };
+    await assert.rejects(createUser(emailInput), { status: 409, code: "EMAIL_TAKEN" });
+  }
+  fixture = { findUnique: async ({ where }) => where.email ? { id: "existing-email" } : null };
+  await assert.rejects(createUser(emailInput), { status: 409, code: "EMAIL_TAKEN" });
+  const response = { status(value) { this.statusCode = value; return this; }, json(value) { this.body = value; return this; } };
+  await controller({ body: emailInput }, response, (error) => { throw error; });
+  assert.equal(response.statusCode, 409);
+  assert.deepEqual(response.body, { error: { code: "EMAIL_TAKEN", message: "Email is already taken." } });
+});

@@ -5,7 +5,7 @@
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
-    <title>AEGIRON | Alerts & Detections</title>
+    <title>VERNEX NEBORA | Alerts & Detections</title>
 
     <link
       rel="icon"
@@ -29,6 +29,7 @@
     <link rel="stylesheet" href="assets/css/components/data-table.css" />
     <link rel="stylesheet" href="assets/css/components/pagination.css" />
     <link rel="stylesheet" href="assets/css/pages/alerts.css" />
+    <link rel="stylesheet" href="assets/css/components/scope-note.css" />
 
     <script src="assets/js/shared/auth-request.js" defer></script>
     <script src="assets/js/components/sidebar.js" defer></script>
@@ -44,6 +45,7 @@
     <script src="assets/js/components/alert-widgets.js" defer></script>
     <script src="assets/js/pages/alerts.js" defer></script>
     <script src="assets/js/components/system-meta.js" defer></script>
+    <script src="assets/js/components/scope-note.js" defer></script>
   </head>
 
   <body data-page-access-state="checking">
@@ -72,6 +74,13 @@
             data-component-name="system-meta"
           ></div>
         </header>
+        <aside
+          class="scope-note"
+          data-scope="api"
+          data-scope-title="API-backed alerts"
+          data-scope-body="Saved detections and review history are loaded from the robot alerts API. Physical AI integration still needs validation."
+          hidden
+        ></aside>
         <section class="alerts-filter-panel" aria-label="Alert filters">
           <form class="alerts-filter-form" data-alerts-filter-form>
             <div class="alerts-filter-field">

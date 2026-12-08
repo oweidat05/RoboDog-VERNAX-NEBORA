@@ -1,6 +1,9 @@
 import "dotenv/config";
 import { prisma } from "../config/database.js";
 import { hashPassword } from "../utils/password.js";
+import {
+  provisionRobotDeviceToken,
+} from "../services/device-auth.service.js";
 
 async function main() {
   const adminUsername = process.env.ADMIN_USERNAME?.trim().toLowerCase();
@@ -12,18 +15,22 @@ async function main() {
     );
   }
   const adminPasswordHash = await hashPassword(adminPassword);
+  const adminEmail =
+    process.env.ADMIN_EMAIL?.trim().toLowerCase() || "admin@aegiron.local";
   await prisma.user.upsert({
     where: {
       username: adminUsername,
     },
     update: {
       displayName: adminDisplayName,
+      email: adminEmail,
       role: "ADMIN",
       isActive: true,
     },
     create: {
       username: adminUsername,
       displayName: adminDisplayName,
+      email: adminEmail,
       passwordHash: adminPasswordHash,
       role: "ADMIN",
       isActive: true,
@@ -35,23 +42,32 @@ async function main() {
   const rootPassword = process.env.ROOT_PASSWORD;
   if (rootUsername && rootDisplayName && rootPassword) {
     const rootPasswordHash = await hashPassword(rootPassword);
+    const rootEmail =
+      process.env.ROOT_EMAIL?.trim().toLowerCase() || "root@aegiron.local";
     await prisma.user.upsert({
       where: {
         username: rootUsername,
       },
       update: {
         displayName: rootDisplayName,
+        email: rootEmail,
         role: "ROOT",
         isActive: true,
       },
       create: {
         username: rootUsername,
         displayName: rootDisplayName,
+        email: rootEmail,
         passwordHash: rootPasswordHash,
         role: "ROOT",
         isActive: true,
       },
     });
+  }
+  const presentedDeviceToken =
+    process.env.ROBOT_DEVICE_TOKEN?.trim();
+  if (presentedDeviceToken && presentedDeviceToken.length < 16) {
+    throw new Error("ROBOT_DEVICE_TOKEN must contain at least 16 characters.");
   }
   const robot = await prisma.robot.upsert({
     where: {
@@ -65,6 +81,11 @@ async function main() {
       name: "AEGIRON Robot 01",
     },
   });
+  if (presentedDeviceToken) {
+    await provisionRobotDeviceToken(robot.id, presentedDeviceToken);
+  }
+  console.info(`[seed] Robot ${robot.code}: ${presentedDeviceToken
+    ? "explicit device token configured" : "existing device token preserved; use device:provision for initial provisioning"}.`);
   const camera = await prisma.camera.upsert({
     where: {
       code: "ESP32-CAM-01",
@@ -216,7 +237,7 @@ try {
   await main();
   console.log("Seed completed successfully.");
 } catch (error) {
-  console.error("Seed failed:", error);
+  console.error("Seed failed.", { status: error.status ?? 500 });
   process.exitCode = 1;
 } finally {
   await prisma.$disconnect();

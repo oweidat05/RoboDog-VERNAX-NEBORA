@@ -23,7 +23,7 @@ function fixture(page, fetcher) {
   for (const [key, value] of [["operator-login-form", form], ["operator-username", element("root")],
     ["operator-password", element("SyntheticPassword123!")], ["login-error-message", element()]]) elements.set(key, value);
   const body = { dataset: {}, setAttribute(name, value) { this.dataset[name] = value; } };
-  const window = { AbortController, location: { hostname: "127.0.0.1", pathname: "/dashboard.html",
+  const window = { AbortController, location: { hostname: "127.0.0.1", pathname: "/dashboard.html", search: "?walk=1",
     href: "", replace(value) { redirects.push(value); } },
     setTimeout(fn) { timers.set(++id, fn); return id; }, clearTimeout(key) { timers.delete(key); },
     addEventListener(name, fn) { const set = listeners.get(name) || new Set(); set.add(fn); listeners.set(name, set); },
@@ -42,6 +42,14 @@ function fixture(page, fetcher) {
   return { context, window, elements, button, calls, redirects, timers,
     expire() { for (const fn of [...timers.values()]) fn(); } };
 }
+
+test("login query parameters never fill credentials or automatically sign in", () => {
+  const h = fixture("pages/login.js", async () => response(200, { user: {} }));
+  assert.equal(h.calls.length, 0);
+  assert.equal(h.timers.size, 0);
+  assert.equal(h.elements.get("operator-password").value, "SyntheticPassword123!");
+  assert.deepEqual(h.redirects, []);
+});
 
 test("login ignores a repeated submission while one request is pending", async () => {
   const pending = deferred();

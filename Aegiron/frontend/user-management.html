@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>AEGIRON | User Management</title>
+    <title>VERNEX NEBORA | User Management</title>
     <link
       rel="icon"
       type="image/png"
@@ -23,7 +23,7 @@
     <script src="assets/js/components/sidebar.js" defer></script>
     <script src="assets/js/components/component-loader.js" defer></script>
     <script src="assets/js/components/live-datetime.js" defer></script>
-    <script src="assets/js/pages/user-management.js" defer></script>
+    <script src="assets/js/pages/user-management.js?v=5" defer></script>
     <script src="assets/js/api/robot-api.js" defer></script>
     <script src="assets/js/shared/reading-utils.js" defer></script>
     <script src="assets/js/data/robot-data.js" defer></script>
@@ -100,6 +100,7 @@
                 <tr>
                   <th scope="col">Username</th>
                   <th scope="col">Display Name</th>
+                  <th scope="col">Email</th>
                   <th scope="col">Role</th>
                   <th scope="col">Must Change Password</th>
                   <th scope="col">Status</th>
@@ -109,7 +110,7 @@
               </thead>
               <tbody id="users-table-body">
                 <tr>
-                  <td colspan="7" class="user-table-empty">
+                  <td colspan="8" class="user-table-empty">
                     Loading users list...
                   </td>
                 </tr>
@@ -203,6 +204,21 @@
                       maxlength="100"
                       placeholder="Enter display name"
                       required
+                    />
+                  </div>
+
+                  <div class="create-user-field">
+                    <label class="create-user-label" for="create-user-email">
+                      Email (optional, for password reset)
+                    </label>
+                    <input
+                      class="create-user-input"
+                      id="create-user-email"
+                      name="email"
+                      type="email"
+                      autocomplete="off"
+                      maxlength="254"
+                      placeholder="name@example.com"
                     />
                   </div>
 

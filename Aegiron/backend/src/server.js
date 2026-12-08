@@ -5,6 +5,8 @@ import { readLocalHealthMonitorConfig } from "./config/local-health-monitor.js";
 import { createLocalHealthDatabase } from "./config/local-health-database.js";
 import { createLocalHealthMonitor } from "./services/local-health-monitor.js";
 import { createRobotSystemStatusSnapshot } from "./services/system-status.service.js";
+import { purgeExpiredDeletedUsers } from "./services/auth.service.js";
+import { verifySmtpDelivery } from "./utils/email.js";
 
 const host = process.env.SERVER_HOST?.trim() || "127.0.0.1";
 const port = Number(process.env.SERVER_PORT || "3000");
@@ -16,8 +18,16 @@ const healthConfig = readLocalHealthMonitorConfig();
 let healthMonitor;
 let healthDatabase;
 let isShuttingDown = false;
+let startupTasks;
 const server = app.listen(port, host, () => {
-  console.log(`AEGIRON backend listening on http://${host}:${port}`);
+  if (isShuttingDown) return;
+  console.log(`VERNEX NEBORA backend listening on http://${host}:${port}`);
+  // Independent startup tasks must also run when the optional monitor is disabled.
+  startupTasks = Promise.allSettled([purgeExpiredDeletedUsers().catch(() => {
+    console.error("Failed to purge expired deleted users.");
+  }), verifySmtpDelivery().catch(() => {
+    console.error("SMTP startup check failed.");
+  })]);
   if (!healthConfig.enabled || isShuttingDown) return;
   // Probe the actual listener, including wildcard and IPv6 bindings.
   const address = server.address();
@@ -37,6 +47,7 @@ const server = app.listen(port, host, () => {
   });
   healthMonitor.start();
   console.log(`Local health monitor enabled; interval ${healthConfig.intervalMs} ms.`);
+
 });
 
 async function shutdown(signal) {
@@ -60,6 +71,8 @@ async function shutdown(signal) {
         resolve();
       });
     });
+    // Startup jobs can still be using the application pool after HTTP closes.
+    await startupTasks;
     await prisma.$disconnect();
     console.log("AEGIRON backend stopped.");
   } catch (error) {

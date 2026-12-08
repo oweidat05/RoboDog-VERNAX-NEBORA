@@ -9,6 +9,7 @@ export const PERMISSIONS = Object.freeze({
   USER_MANAGEMENT_CREATE: "users:create",
   USER_MANAGEMENT_STATUS: "users:status",
   USER_MANAGEMENT_RESET_PASSWORD: "users:reset-password",
+  USER_MANAGEMENT_DELETE: "users:delete",
   ROBOT_READ: "robot:read",
 });
 
@@ -17,6 +18,7 @@ const rootUserManagementPermissions = Object.freeze([
   PERMISSIONS.USER_MANAGEMENT_CREATE,
   PERMISSIONS.USER_MANAGEMENT_STATUS,
   PERMISSIONS.USER_MANAGEMENT_RESET_PASSWORD,
+  PERMISSIONS.USER_MANAGEMENT_DELETE,
 ]);
 
 export const ROLE_PERMISSIONS = Object.freeze({
@@ -36,7 +38,8 @@ const permissionMessages = Object.freeze({
   [PERMISSIONS.USER_MANAGEMENT_STATUS]: "Root administrator access required.",
   [PERMISSIONS.USER_MANAGEMENT_RESET_PASSWORD]:
     "Root administrator access required.",
-  [PERMISSIONS.ROBOT_READ]: "Administrator access required.",
+  [PERMISSIONS.USER_MANAGEMENT_DELETE]: "Root administrator access required.",
+  [PERMISSIONS.ROBOT_READ]: "Robot read access required.",
 });
 
 const knownPermissions = new Set(Object.values(PERMISSIONS));

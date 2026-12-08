@@ -11,6 +11,7 @@ mock.module(new URL("../src/controllers/auth.controller.js", import.meta.url), {
   namedExports: {
     login: reply, logout: reply, getCurrentUser: reply, getUsers: reply,
     createUser: reply, resetUserPassword: reply, updateUserStatus: reply,
+    deleteUser: reply, forgotPassword: reply, resetPasswordWithToken: reply,
     changePassword(request, response) {
       controllerCalls++;
       response.status(request.body?.valid ? 200 : 400).json({ ok: !!request.body?.valid });

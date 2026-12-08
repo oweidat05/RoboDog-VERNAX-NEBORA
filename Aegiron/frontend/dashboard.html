@@ -5,7 +5,7 @@
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
-    <title>AEGIRON | Main Dashboard</title>
+    <title>VERNEX NEBORA | Main Dashboard</title>
     <link
       rel="icon"
       type="image/png"
@@ -36,6 +36,7 @@
 
     <link rel="stylesheet" href="assets/css/components/progress-ring.css" />
     <link rel="stylesheet" href="assets/css/pages/dashboard.css" />
+    <link rel="stylesheet" href="assets/css/components/scope-note.css" />
 
     <script src="assets/js/shared/auth-request.js" defer></script>
     <script src="assets/js/components/sidebar.js" defer></script>
@@ -59,6 +60,7 @@
     <script src="assets/js/shared/telemetry-history.js" defer></script>
     <script src="assets/js/pages/dashboard.js" defer></script>
     <script src="assets/js/components/system-meta.js" defer></script>
+    <script src="assets/js/components/scope-note.js" defer></script>
   </head>
 
   <body data-page-access-state="checking">
@@ -83,6 +85,13 @@
             data-component-name="system-meta"
           ></div>
         </header>
+        <aside
+          class="scope-note"
+          data-scope="api"
+          data-scope-title="API-backed dashboard"
+          data-scope-body="Robot telemetry, saved alerts and the camera relay use backend APIs. Live hardware and model availability are evaluated separately."
+          hidden
+        ></aside>
         <section class="status-overview" aria-label="System status overview">
           <article
             class="status-card"

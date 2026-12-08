@@ -1,11 +1,14 @@
 import {
   changePassword as changePasswordService,
+  completePasswordReset as completePasswordResetService,
   createUser as createUserService,
   listUsers as listUsersService,
   login as loginService,
+  requestPasswordReset as requestPasswordResetService,
   revokeSession,
   resetUserPassword as resetUserPasswordService,
   updateUserStatus as updateUserStatusService,
+  deleteUser as deleteUserService,
 } from "../services/auth.service.js";
 
 import { SESSION_COOKIE_NAME } from "../config/auth.js";
@@ -69,9 +72,9 @@ export async function createUser(request, response, next) {
     const result = await createUserService(request.body);
     return response.status(201).json(result);
   } catch (error) {
-    if (error.code === "USERNAME_TAKEN") {
+    if (error.code === "USERNAME_TAKEN" || error.code === "EMAIL_TAKEN") {
       return response.status(409).json({
-        error: { code: "USERNAME_TAKEN", message: "Username is already taken." },
+        error: { code: error.code, message: error.code === "EMAIL_TAKEN" ? "Email is already taken." : "Username is already taken." },
       });
     }
     return next(error);
@@ -101,6 +104,24 @@ export async function changePassword(request, response, next) {
   }
 }
 
+export async function forgotPassword(request, response, next) {
+  try {
+    const result = await requestPasswordResetService(request.body);
+    return response.status(200).json(result);
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function resetPasswordWithToken(request, response, next) {
+  try {
+    const result = await completePasswordResetService(request.body);
+    return response.status(200).json(result);
+  } catch (error) {
+    return next(error);
+  }
+}
+
 export async function updateUserStatus(request, response, next) {
   try {
     const result = await updateUserStatusService(
@@ -111,6 +132,37 @@ export async function updateUserStatus(request, response, next) {
     return response.status(200).json(result);
   } catch (error) {
     if (error.code === "SELF_DISABLE_NOT_ALLOWED") {
+      return response.status(400).json({
+        error: {
+          code: error.code,
+          message: error.message,
+        },
+      });
+    }
+    return next(error);
+  }
+}
+
+export async function deleteUser(request, response, next) {
+  try {
+    const result = await deleteUserService(
+      request.params.id,
+      request.auth.user.id,
+    );
+    return response.status(200).json(result);
+  } catch (error) {
+    if (error.code === "USER_HAS_OPEN_REVIEWS") {
+      return response.status(409).json({
+        error: {
+          code: "USER_HAS_OPEN_REVIEWS",
+          message: "Complete this user's open alert reviews before deleting the account.",
+        },
+      });
+    }
+    if (
+      error.code === "SELF_DELETE_NOT_ALLOWED" ||
+      error.code === "ROOT_DELETE_NOT_ALLOWED"
+    ) {
       return response.status(400).json({
         error: {
           code: error.code,

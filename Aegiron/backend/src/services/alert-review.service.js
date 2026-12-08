@@ -36,8 +36,8 @@ function result(alert, review) {
   return {
     alert: { id: alert.id, status: statusName(alert.status) },
     review: {
-      id: review.id, alertId: review.alertId, reviewerId: review.reviewerId,
-      reviewer: review.reviewer.displayName, notes: review.notes,
+      id: review.id, alertId: review.alertId, reviewerId: review.reviewerId ?? null,
+      reviewer: review.reviewer?.displayName ?? "Reviewer unavailable", notes: review.notes,
       decision: review.decision ? statusName(review.decision) : null,
       startedAt: review.startedAt.toISOString(), completedAt: review.completedAt?.toISOString() ?? null,
     },
@@ -59,6 +59,14 @@ export async function startRobotAlertReview(robotId, alertId, reviewerId, payloa
   reviewerId = uuid(reviewerId, "reviewer ID");
   body(payload, []);
   return prisma.$transaction(async (tx) => {
+    // Serialize account deletion and review creation without discarding history.
+    // Keep user → alert as the lock order for every new claim.
+    await tx.$queryRaw`SELECT "id" FROM "public"."users"
+      WHERE "id" = ${reviewerId}::uuid FOR UPDATE`;
+    const reviewer = await tx.user.findUnique({
+      where: { id: reviewerId }, select: { id: true, isActive: true, deletedAt: true },
+    });
+    if (!reviewer?.isActive || reviewer.deletedAt) fail(403, "Reviewing user is no longer active.");
     const alert = await lockAlert(tx, robotId, alertId);
     const open = await tx.review.findFirst({ where: { alertId, completedAt: null }, select: reviewSelect });
     if (alert.status === "UNDER_REVIEW" && open && open.decision === null) {

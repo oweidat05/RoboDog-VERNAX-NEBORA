@@ -8,6 +8,7 @@ mock.module(new URL("../src/config/database.js", import.meta.url), {
 });
 mock.module(new URL("../src/middleware/auth.middleware.js", import.meta.url), {
   namedExports: {
+    optionalAuth(_request, _response, next) { next(); },
     requireAuth(request, _response, next) {
       request.auth = { user: { role: "admin" } };
       next();

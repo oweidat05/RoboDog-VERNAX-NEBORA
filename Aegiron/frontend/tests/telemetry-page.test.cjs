@@ -148,6 +148,20 @@ async function flush() {
   for (let i = 0; i < 20; i++) await Promise.resolve();
 }
 
+test("Telemetry load, refresh and robot switch never write synthetic telemetry", async () => {
+  const h = setup();
+  const requests = [];
+  h.context.fetch = async (_url, options = {}) => { requests.push(options.method || "GET"); return { ok: true, status: 201, json: async () => ({}) }; };
+  h.context.window.location = { hostname: "127.0.0.1", search: "?walk=1" };
+  h.run("refreshTelemetry = async () => {}; renderTelemetryMetrics = () => {};");
+  h.context.snapshot = { robot, robots: [robot], telemetry: null, freshness: null, hasLoaded: true, isLoading: false };
+  h.run("receiveTelemetrySnapshot(snapshot); receiveTelemetrySnapshot(snapshot);");
+  h.context.snapshot = { ...h.context.snapshot, robot: { id: "second-robot" } };
+  h.run("receiveTelemetrySnapshot(snapshot);");
+  await flush();
+  assert.equal(requests.filter((method) => method === "POST").length, 0);
+});
+
 test("CSV keeps UTC, null cells, zero and all 25 fields, escaping quotes and commas", () => {
   const { run, context } = setup();
   context.samples = [sample(1)];

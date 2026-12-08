@@ -10,6 +10,8 @@ const users = new Map([actorId, otherId].map((id) => [id, {
 }]));
 const writes = [];
 const tx = {
+  async $queryRaw() { return []; },
+  passwordResetToken: { async updateMany() { return { count: 0 }; } },
   user: {
     async findUnique({ where }) { return users.get(where.id.toLowerCase()) ?? null; },
     async update({ where, data }) {
@@ -24,6 +26,7 @@ mock.module(new URL("../src/config/database.js", import.meta.url), {
 });
 mock.module(new URL("../src/middleware/auth.middleware.js", import.meta.url), {
   namedExports: {
+    optionalAuth(_request, _response, next) { next(); },
     requireAuth(request, _response, next) {
       request.auth = { user: { id: actorId, role: request.get("X-Fixture-Role") } };
       next();

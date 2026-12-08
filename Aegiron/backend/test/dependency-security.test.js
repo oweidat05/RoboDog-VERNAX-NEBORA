@@ -12,6 +12,7 @@ mock.module(new URL("../src/config/database.js", import.meta.url), {
 });
 mock.module(new URL("../src/middleware/auth.middleware.js", import.meta.url), {
   namedExports: {
+    optionalAuth(_request, _response, next) { next(); },
     requireAuth(request, response, next) {
       const role = request.get("X-Fixture-Role");
       if (!role) return response.status(401).json({ error: { code: "UNAUTHORIZED" } });
@@ -30,6 +31,7 @@ const parsed = (request, response) => response.status(200).json({ parsed: reques
 const unused = (_request, response) => response.status(200).end();
 mock.module(new URL("../src/controllers/auth.controller.js", import.meta.url), {
   namedExports: {
+    forgotPassword: unused, resetPasswordWithToken: unused, deleteUser: unused,
     login(request, response) {
       if (request.body?.username === "rejected") {
         return response.status(401).json({ error: { code: "UNAUTHORIZED" } });

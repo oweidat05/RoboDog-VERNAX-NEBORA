@@ -96,7 +96,7 @@ test('page authorization is respected before making robot requests', async () =>
   assert.equal(h.timers.size, 0);
 });
 
-test('all seven pages with system metadata load the same component and API once', () => {
+test('all eight pages with system metadata load the same component and API once', () => {
   let count = 0;
   for (const name of readdirSync(root).filter(name => name.endsWith('.html'))) {
     const html = readFileSync(join(root, name), 'utf8');
@@ -111,7 +111,7 @@ test('all seven pages with system metadata load the same component and API once'
     assert.ok(html.indexOf('assets/js/data/robot-data.js') < html.indexOf('assets/js/components/system-meta.js'), name);
     assert.ok(html.indexOf('assets/js/api/robot-api.js') < html.indexOf('assets/js/components/system-meta.js'), name);
   }
-  assert.equal(count, 7);
+  assert.equal(count, 8);
   assert.ok(!readFileSync(join(root, 'assets/js/pages/telemetry.js'), 'utf8').includes('renderTelemetryHeader'));
   assert.doesNotMatch(source, /aegironRobotApi|\bfetch\s*\(/);
 });

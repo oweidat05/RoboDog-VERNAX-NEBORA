@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import sharp from "sharp";
 import { hashPassword } from "../../src/utils/password.js";
 
@@ -34,6 +34,8 @@ test("Production application acceptance: real login, HTTP guards and PostgreSQL 
     const suffix = randomUUID().replaceAll("-", "").slice(0, 16);
     const robotId = randomUUID(), cameraId = randomUUID(), eventId = randomUUID();
     const modelName = `acceptance-${suffix}`;
+    const deviceToken = randomBytes(32).toString("base64url");
+    const deviceTokenHash = createHash("sha256").update(deviceToken).digest("hex");
     const subsystemIds = [randomUUID(), randomUUID()];
     const subsystemCodes = [`accept-sensor-${suffix}`, `accept-ai-${suffix}`];
     const roles = ["ROOT", "ADMIN", "OPERATOR", "VIEWER", "USER"];
@@ -53,8 +55,9 @@ test("Production application acceptance: real login, HTTP guards and PostgreSQL 
     let detectionId, alertId, mediaId, reviewId;
     let stageFailure;
 
-    async function request(path, { role, method = "GET", body, cookie, binary = false } = {}) {
+    async function request(path, { role, method = "GET", body, cookie, deviceToken, binary = false } = {}) {
       const headers = {};
+      if (deviceToken !== undefined) headers["X-Device-Token"] = deviceToken;
       if (role) headers.Cookie = cookies[role];
       if (cookie !== undefined) headers.Cookie = cookie;
       if (body !== undefined) headers["Content-Type"] = "application/json";
@@ -111,7 +114,7 @@ test("Production application acceptance: real login, HTTP guards and PostgreSQL 
       });
       try {
         await runTransaction(async (tx) => {
-          await tx.robot.create({ data: { id: robotId, code: `accept-${suffix}`, name: "Rollback acceptance robot" } });
+          await tx.robot.create({ data: { id: robotId, code: `accept-${suffix}`, name: "Rollback acceptance robot", deviceTokenHash } });
           await tx.camera.create({ data: { id: cameraId, robotId, code: `accept-${suffix}`, name: "Unconfigured fixture camera" } });
           for (const [role, user] of Object.entries(users)) {
             await tx.user.create({ data: {
@@ -188,6 +191,17 @@ test("Production application acceptance: real login, HTTP guards and PostgreSQL 
             assert.equal(await tx.detection.count({ where: { cameraId } }), 0);
           });
 
+          await stage("Device channel binds robot and source while operator sessions cannot spoof ESP32", async () => {
+            const packet = { source: "esp32", messageId: `device-guard-${suffix}`,
+              observedAt: new Date().toISOString(), data: { robotBattery: { percentage: 50 } } };
+            await expectStatus(403, `${base}/telemetry/samples`, { role: "ADMIN", method: "POST", body: packet });
+            await expectStatus(401, `${base}/telemetry/samples`, { deviceToken: randomBytes(32).toString("base64url"), method: "POST", body: packet });
+            await expectStatus(403, `${base}/telemetry/samples`, { deviceToken, method: "POST", body: { ...packet, source: "ai-worker" } });
+            await expectStatus(400, "/api/robots/invalid-id/telemetry/samples", { deviceToken, method: "POST", body: packet });
+            await expectStatus(404, `/api/robots/${randomUUID()}/telemetry/samples`, { deviceToken, method: "POST", body: packet });
+            assert.equal(await tx.telemetrySample.count({ where: { robotId } }), 0);
+          });
+
           await stage("ESP and complete zero-object AI frames preserve zeroes, provenance, retry identity and paging", async () => {
             const espAt = new Date(Date.now() - 3_000).toISOString();
             const aiAt = new Date(Date.now() - 2_000).toISOString();
@@ -198,9 +212,13 @@ test("Production application acceptance: real login, HTTP guards and PostgreSQL 
             const aiPayload = { source: "ai-worker", messageId: `frame-${suffix}`, observedAt: aiAt,
               data: { ai: { inferenceEngine: "Acceptance ONNX", processingTimeMs: 0,
                 objectsDetected: 0, inferenceLoadPercentage: 0 } } };
-            const esp = await expectStatus(201, `${base}/telemetry/samples`, { role: "ROOT", method: "POST", body: espPayload });
+            const esp = await expectStatus(201, `${base}/telemetry/samples`, { deviceToken, method: "POST", body: espPayload });
             const ai = await expectStatus(201, `${base}/telemetry/samples`, { role: "ADMIN", method: "POST", body: aiPayload });
             telemetryIds.push(esp.data.telemetry.id, ai.data.telemetry.id);
+            const deviceRetry = await expectStatus(200, `${base}/telemetry/samples`, { deviceToken, method: "POST", body: espPayload });
+            assert.equal(deviceRetry.data.telemetry.id, esp.data.telemetry.id);
+            await expectStatus(409, `${base}/telemetry/samples`, { deviceToken, method: "POST",
+              body: { ...espPayload, data: { ...espPayload.data, distanceSensors: { frontCm: 1 } } } });
             const retry = await expectStatus(200, `${base}/telemetry/samples`, { role: "ADMIN", method: "POST", body: aiPayload });
             assert.deepEqual(retry.data.telemetry, ai.data.telemetry);
             await expectStatus(409, `${base}/telemetry/samples`, { role: "ADMIN", method: "POST",
@@ -225,7 +243,7 @@ test("Production application acceptance: real login, HTTP guards and PostgreSQL 
             assert.equal(first.samples[0].id, ai.data.telemetry.id);
             assert.equal(first.samples[0].robotState.currentMode, null);
             const late = await expectStatus(201, `${base}/telemetry/samples`, { role: "ADMIN", method: "POST", body: {
-              source: "esp32", messageId: `late-${suffix}`, observedAt: new Date(Date.now() - 500).toISOString(),
+              source: "slam-laptop", messageId: `late-${suffix}`, observedAt: new Date(Date.now() - 500).toISOString(),
               data: { gps: { latitude: 31.95, longitude: 35.91 } },
             } });
             telemetryIds.push(late.data.telemetry.id);

@@ -47,7 +47,7 @@ test("user-list API errors render literal text in the existing table cell", asyn
       const cell = row.children[0];
       assert.equal(cell.tagName, "td");
       assert.equal(cell.className, "user-table-empty");
-      assert.equal(cell.colSpan, 7);
+      assert.equal(cell.colSpan, 8);
       assert.equal(cell.textContent, `Failed to load users: ${message}`);
       assert.equal(cell.children.length, 0);
       assert.equal(h.table.html, undefined, "error text must not reach an HTML parser");

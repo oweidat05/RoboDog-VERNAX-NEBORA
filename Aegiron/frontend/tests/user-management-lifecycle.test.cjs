@@ -96,6 +96,7 @@ function fixture() {
       blur() { if (document.activeElement === this) document.activeElement = document.body; },
       getClientRects() { return this.closest("[hidden], [inert]") ? [] : [{}]; },
       appendChild(child) { child.parentElement = this; this.children.push(child); return child; },
+      remove() { this.isConnected = false; if (this.parentElement) this.parentElement.children = this.parentElement.children.filter((child) => child !== this); },
       replaceChildren(...children) { for (const child of this.children) child.isConnected = false; this.children = []; ownText = ""; html = ""; for (const child of children) this.appendChild(child); },
       reset() { for (const input of this.querySelectorAll("input, select")) input.value = ""; },
       get textContent() { return ownText + this.children.map((child) => child.textContent).join(""); },
@@ -127,6 +128,7 @@ function fixture() {
   const fields = element("fieldset", "create-fields", form, { "data-create-user-fields": "" });
   element("input", "create-user-username", fields);
   element("input", "create-user-display-name", fields);
+  element("input", "create-user-email", fields);
   element("select", "create-user-role", fields);
   element("button", "create-cancel", form, { "data-create-user-cancel": "" });
   element("button", "create-user-submit-button", form);
@@ -148,6 +150,8 @@ function fixture() {
   resetTrigger.dataset.userId = TARGET.id;
   const status = element("button", "target-status", row, { "data-user-status-action": "" });
   status.dataset.userId = TARGET.id; status.dataset.userActive = "true";
+  const deleteTrigger = element("button", "target-delete", row, { "data-user-delete-action": "" });
+  deleteTrigger.dataset.userId = TARGET.id; deleteTrigger.dataset.userRole = "admin";
   element("span", "target-state", row, { "data-user-status": "" });
   const window = {
     location: { hostname: "127.0.0.1", replace() {} }, AbortController,
@@ -168,7 +172,7 @@ function fixture() {
   });
   vm.runInContext(source, context);
   return {
-    nodes, context, calls, table, resetTrigger, status,
+    nodes, context, calls, table, resetTrigger, status, deleteTrigger,
     node(id) { return nodes.get(id); },
     run(code) { return vm.runInContext(code, context); },
     respond(handler) { responder = handler; },
@@ -208,6 +212,60 @@ function assertCleared(h) {
   assert.equal(h.document.body.classList.contains("modal-open"), false);
   for (const node of h.nodes.values()) assert.equal(node.inert, false, node.id);
 }
+
+test("DELETE coalesces pending actions and cannot repeat an uncertain result", async () => {
+  const h = fixture(); await h.initialize();
+  const pending = deferred();
+  h.respond((_url, options) => options.method === "DELETE" ? pending.promise : Promise.resolve(result({ users: [] })));
+  const operation = h.context.deleteUser("127.0.0.1", h.deleteTrigger);
+  await h.context.deleteUser("127.0.0.1", h.deleteTrigger);
+  assert.equal(h.calls.filter((call) => call.options.method === "DELETE").length, 1);
+  pending.reject(Object.assign(new Error("synthetic timeout"), { outcomeUnknown: true }));
+  await operation; await h.context.deleteUser("127.0.0.1", h.deleteTrigger);
+  assert.equal(h.calls.filter((call) => call.options.method === "DELETE").length, 1);
+  assert.equal(h.deleteTrigger.disabled, true);
+  assert.match(h.node("user-management-feedback").textContent, /not be confirmed/);
+});
+
+test("DELETE pagehide aborts and its late success cannot restore prior ROOT feedback", async () => {
+  const h = fixture(); await h.initialize();
+  const pending = deferred();
+  h.respond((_url, options) => options.method === "DELETE" ? pending.promise : Promise.resolve(result({ users: [] })));
+  const operation = h.context.deleteUser("127.0.0.1", h.deleteTrigger);
+  const request = h.calls.find((call) => call.options.method === "DELETE");
+  h.hide(); assert.equal(request.options.signal.aborted, true);
+  h.access("allowed", ROOT_B);
+  pending.resolve(result({ message: "Prior ROOT deletion succeeded" })); await operation;
+  assert.equal(h.node("user-management-feedback").textContent, "");
+  assert.equal(h.run("authenticatedRootUserId"), ROOT_B.id);
+});
+
+test("DELETE rejects ROOT targets and self targets before issuing a request", async () => {
+  const h = fixture(); await h.initialize();
+  h.deleteTrigger.dataset.userRole = "root";
+  await h.context.deleteUser("127.0.0.1", h.deleteTrigger);
+  h.deleteTrigger.dataset.userRole = "admin"; h.deleteTrigger.dataset.userId = ROOT_A.id;
+  await h.context.deleteUser("127.0.0.1", h.deleteTrigger);
+  assert.equal(h.calls.filter((call) => call.options.method === "DELETE").length, 0);
+});
+
+test("DELETE successful responses require confirmation and never promise erasure of review history", async () => {
+  const h = fixture(); await h.initialize();
+  h.respond((_url, options) => Promise.resolve(options.method === "DELETE" ? result({ message: "Deleted" }) : result({ users: [] })));
+  await h.context.deleteUser("127.0.0.1", h.deleteTrigger);
+  assert.equal(h.node("target-row").isConnected, false);
+  assert.match(h.node("user-management-feedback").textContent, /Historical records are retained/);
+});
+
+test("DELETE malformed 2xx remains unconfirmed and preserves the row", async () => {
+  const h = fixture(); await h.initialize();
+  h.respond((_url, options) => Promise.resolve(options.method === "DELETE" ? result({}) : result({ users: [] })));
+  await h.context.deleteUser("127.0.0.1", h.deleteTrigger);
+  assert.equal(h.node("target-row").isConnected, true);
+  assert.equal(h.run("uncertainUserWrites.has('target-admin')"), true);
+  await h.context.deleteUser("127.0.0.1", h.deleteTrigger);
+  assert.equal(h.calls.filter((call) => call.options.method === "DELETE").length, 1);
+});
 
 for (const kind of ["create", "reset"]) {
   test(`${kind} temporary credentials are scrubbed synchronously on pagehide`, async () => {

@@ -22,10 +22,42 @@ model User {
   lastLoginAt         DateTime? @map("last_login_at") @db.Timestamptz(3)
   createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt           DateTime? @map("deleted_at") @db.Timestamptz(3)
   sessions AuthSession[]
+  passwordResetTokens PasswordResetToken[]
     reviews Review[]
       auditLogs AuditLog[]
+  @@index([deletedAt])
   @@map("users")
+}
+
+model UserDeletionHold {
+  id               String    @id @default(uuid()) @db.Uuid
+  originalUserId   String    @map("original_user_id") @db.Uuid
+  originalUsername String    @map("original_username") @db.VarChar(50)
+  originalRole     String    @map("original_role") @db.VarChar(20)
+  deletedByUserId  String?   @map("deleted_by_user_id") @db.Uuid
+  deletedAt        DateTime  @default(now()) @map("deleted_at") @db.Timestamptz(3)
+  purgeAt          DateTime  @map("purge_at") @db.Timestamptz(3)
+  purgedAt         DateTime? @map("purged_at") @db.Timestamptz(3)
+
+  @@index([purgeAt, purgedAt])
+  @@map("user_deletion_holds")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash") @db.Char(64)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("password_reset_tokens")
 }
 
 enum UserRole {
@@ -57,6 +89,7 @@ model Robot {
   id        String   @id @default(uuid()) @db.Uuid
   code      String   @unique @db.VarChar(50)
   name      String   @db.VarChar(100)
+  deviceTokenHash String? @map("device_token_hash") @db.Char(64)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
  cameras           Camera[]
@@ -188,7 +221,7 @@ enum ReviewDecision {
 model Review {
   id          String          @id @default(uuid()) @db.Uuid
   alertId     String          @map("alert_id") @db.Uuid
-  reviewerId  String          @map("reviewer_id") @db.Uuid
+  reviewerId  String?         @map("reviewer_id") @db.Uuid
   decision    ReviewDecision?
   notes       String?         @db.VarChar(500)
   startedAt   DateTime        @default(now()) @map("started_at") @db.Timestamptz(3)
@@ -196,7 +229,7 @@ model Review {
   updatedAt   DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   alert    Alert @relation(fields: [alertId], references: [id], onDelete: Restrict)
-  reviewer User  @relation(fields: [reviewerId], references: [id], onDelete: Restrict)
+  reviewer User? @relation(fields: [reviewerId], references: [id], onDelete: SetNull)
 
   @@index([alertId, startedAt])
   @@index([reviewerId, startedAt])
@@ -293,7 +326,7 @@ model AuditLog {
   userAgent   String?        @map("user_agent") @db.VarChar(512)
   metadata    Json           @default("{}") @db.JsonB
 
-  actor User? @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
+  actor User? @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
 
   @@index([occurredAt])
   @@index([actorUserId, occurredAt])

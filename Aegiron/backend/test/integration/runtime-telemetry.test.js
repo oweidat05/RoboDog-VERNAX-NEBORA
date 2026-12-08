@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
@@ -102,7 +102,9 @@ test("Python runtime telemetry: HTTP stores frame metrics once, preserves ESP re
     }
     let prisma, server, confirmed = false;
     const children = new Set(), storedIds = [];
-    const robotId = randomUUID(), cameraId = randomUUID(), suffix = randomUUID();
+    const robotId = randomUUID(), cameraId = randomUUID(), userId = randomUUID(), suffix = randomUUID();
+    const deviceToken = randomBytes(32).toString("base64url");
+    const deviceTokenHash = createHash("sha256").update(deviceToken).digest("hex");
     const observedAt = new Date(Date.now() - 500).toISOString();
     const espObservedAt = new Date(Date.parse(observedAt) - 500).toISOString();
     const rollback = new Error("Intentional runtime telemetry fixture rollback");
@@ -111,12 +113,13 @@ test("Python runtime telemetry: HTTP stores frame metrics once, preserves ESP re
       const runTransaction = prisma.$transaction.bind(prisma);
       try {
         await runTransaction(async (tx) => {
-          await tx.robot.create({ data: { id: robotId, code: `runtime-${suffix}`, name: "Runtime fixture robot" } });
+          await tx.robot.create({ data: { id: robotId, code: `runtime-${suffix}`, name: "Runtime fixture robot", deviceTokenHash } });
           await tx.camera.create({ data: { id: cameraId, robotId, code: `runtime-${suffix}`, name: "Unused runtime fixture camera" } });
+          await tx.user.create({ data: { id: userId, username: `runtime-${suffix}`, displayName: "Runtime fixture operator", passwordHash: "synthetic-not-login-hash", role: "ADMIN" } });
           // Production ingestion and read services use one real, rollback-only transaction.
           t.mock.module(new URL("../../src/config/database.js", import.meta.url), {
             namedExports: { prisma: { $transaction: (callback) => callback(tx),
-              robot: tx.robot, telemetrySample: tx.telemetrySample, $queryRaw: tx.$queryRaw.bind(tx) } },
+              robot: tx.robot, telemetrySample: tx.telemetrySample, auditLog: tx.auditLog, $queryRaw: tx.$queryRaw.bind(tx) } },
           });
           const controller = await import("../../src/controllers/telemetry.controller.js");
           const { getLatestRobotTelemetry, getRobotTelemetrySamples } = await import("../../src/services/telemetry.service.js");
@@ -127,6 +130,7 @@ test("Python runtime telemetry: HTTP stores frame metrics once, preserves ESP re
             if (request.get("Authorization") !== fixtureAuthorization) {
               return response.status(401).json({ error: { code: "FIXTURE_AUTH_REQUIRED" } });
             }
+            request.auth = { user: { id: userId, role: "admin", mustChangePassword: false } };
             const item = { path: request.path, status: null };
             requests.push(item);
             response.once("finish", () => { item.status = response.statusCode; });
@@ -145,7 +149,7 @@ test("Python runtime telemetry: HTTP stores frame metrics once, preserves ESP re
           });
           const origin = `http://127.0.0.1:${server.address().port}`;
           const espResponse = await fetch(`${origin}/api/robots/${robotId}/telemetry/samples`, {
-            method: "POST", headers: { Authorization: fixtureAuthorization, "Content-Type": "application/json" },
+            method: "POST", headers: { Authorization: fixtureAuthorization, "X-Device-Token": deviceToken, "Content-Type": "application/json" },
             body: JSON.stringify({ source: "esp32", messageId: `esp-${suffix}`, observedAt: espObservedAt,
               data: { robotState: { currentMode: " standing ", temperatureC: 0 },
                 robotBattery: { percentage: 67.25 } } }), signal: AbortSignal.timeout(5000),
@@ -209,6 +213,8 @@ test("Python runtime telemetry: HTTP stores frame metrics once, preserves ESP re
       }
       assert.equal(confirmed, true);
       assert.equal(await prisma.robot.count({ where: { id: robotId } }), 0);
+      assert.equal(await prisma.user.count({ where: { id: userId } }), 0);
+      assert.equal(await prisma.auditLog.count({ where: { targetId: robotId } }), 0);
       assert.equal(await prisma.camera.count({ where: { id: cameraId } }), 0);
       assert.equal(await prisma.telemetrySample.count({ where: { id: { in: storedIds } } }), 0);
     } finally {

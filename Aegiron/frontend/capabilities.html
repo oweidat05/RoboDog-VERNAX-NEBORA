@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>VERNEX NEBORA | Capabilities</title>
+    <link
+      rel="icon"
+      type="image/png"
+      href="assets/images/logo/aegiron-brand-mark.png"
+    />
+    <link rel="stylesheet" href="assets/css/base.css" />
+    <link rel="stylesheet" href="assets/css/layouts/app-shell.css" />
+    <link rel="stylesheet" href="assets/css/components/sidebar.css" />
+    <link rel="stylesheet" href="assets/css/components/page-header.css" />
+    <link rel="stylesheet" href="assets/css/components/panel.css" />
+    <link rel="stylesheet" href="assets/css/components/scope-note.css" />
+
+    <script src="assets/js/shared/auth-request.js" defer></script>
+    <script src="assets/js/components/sidebar.js" defer></script>
+    <script src="assets/js/components/component-loader.js" defer></script>
+    <script src="assets/js/components/live-datetime.js" defer></script>
+    <script src="assets/js/api/robot-api.js" defer></script>
+    <script src="assets/js/shared/reading-utils.js" defer></script>
+    <script src="assets/js/data/robot-data.js" defer></script>
+  <script src="assets/js/data/alert-data.js" defer></script>
+  <script src="assets/js/components/alert-widgets.js" defer></script>
+    <script src="assets/js/components/system-meta.js" defer></script>
+    <script src="assets/js/components/scope-note.js" defer></script>
+  </head>
+
+  <body data-page-access-state="checking">
+    <div class="app-layout">
+      <aside
+        class="sidebar"
+        data-sidebar-container
+        data-component-src="components/sidebar.html"
+        data-component-name="sidebar"
+      ></aside>
+
+      <main class="app-main">
+        <header class="page-header">
+          <div class="page-heading">
+            <h1 class="page-title">Capabilities</h1>
+            <p class="page-subtitle">
+              Implemented APIs and remaining physical validation
+            </p>
+          </div>
+          <div
+            class="system-meta"
+            data-system-meta-container
+            data-component-src="components/system-meta.html"
+            data-component-name="system-meta"
+          ></div>
+        </header>
+
+        <p class="capabilities-intro">Login, users, telemetry, system status, alerts, detection snapshots, camera relay and saved SLAM maps use backend APIs. API implementation and automated checks do not establish readiness of a connected device, AI model, radio link or physical map source.</p>
+
+        <div class="capabilities-legend" aria-label="Status legend">
+          <span class="cap-live">Implemented</span>
+          <span class="cap-mock">Physical validation pending</span>
+          <span class="cap-plan">Planned</span>
+        </div>
+
+        <section class="panel" aria-label="Capability matrix">
+          <table class="capabilities-table">
+            <caption class="visually-hidden">
+              Surface status and data source
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Surface</th>
+                <th scope="col">Status</th>
+                <th scope="col">Source</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Login / logout / change password / reset</td>
+                <td><span class="cap-live">Implemented</span></td>
+                <td><code>/api/auth/*</code></td>
+              </tr>
+              <tr>
+                <td>User Management (ROOT)</td>
+                <td><span class="cap-live">Implemented</span></td>
+                <td><code>/api/auth/users</code></td>
+              </tr>
+              <tr>
+                <td>Telemetry cards / history / table</td>
+                <td><span class="cap-live">Implemented</span></td>
+                <td><code>/api/robots/:id/telemetry/*</code></td>
+              </tr>
+              <tr>
+                <td>System Status / heartbeat</td>
+                <td><span class="cap-live">Implemented</span></td>
+                <td><code>/api/robots/:id/system-status*</code></td>
+              </tr>
+              <tr>
+                <td>Dashboard robot / status metrics</td>
+                <td><span class="cap-live">Implemented</span></td>
+                <td>Robot + telemetry APIs</td>
+              </tr>
+              <tr>
+                <td>Dashboard camera panel</td>
+                <td><span class="cap-live">Implemented API</span></td>
+                <td><code>/api/robots/:id/cameras/:cameraId/stream</code></td>
+              </tr>
+              <tr>
+                <td>Live Monitoring camera / detections</td>
+                <td><span class="cap-live">Implemented API</span></td>
+                <td>Camera relay + saved detection/review data; physical source validation pending</td>
+              </tr>
+              <tr>
+                <td>Alerts list</td>
+                <td><span class="cap-live">Implemented API</span></td>
+                <td><code>/api/robots/:id/alerts</code></td>
+              </tr>
+              <tr>
+                <td>Detection Details</td>
+                <td><span class="cap-live">Implemented API</span></td>
+                <td><code>/api/robots/:id/alerts/:alertId</code> and snapshot/review endpoints</td>
+              </tr>
+              <tr>
+                <td>Settings / robot drive-from-web</td>
+                <td><span class="cap-plan">Planned</span></td>
+                <td>Not built</td>
+              </tr>
+              <tr>
+                <td>SMTP mail delivery</td>
+                <td><span class="cap-live">Implemented</span></td>
+                <td>Nodemailer with configured <code>SMTP_*</code>; real delivery requires environment validation</td>
+              </tr>
+              <tr>
+                <td>ESP-NOW field keys</td>
+                <td><span class="cap-plan">Lab keys</span></td>
+                <td><code>espnow_lab_keys.h</code> — rotate before field use</td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

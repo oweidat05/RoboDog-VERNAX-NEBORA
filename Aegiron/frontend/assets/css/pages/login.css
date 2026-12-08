@@ -151,31 +151,70 @@ flex-direction: column;
 }
 .brand-header {
     width: 100%;
+    position: relative;
+    z-index: 2;
     text-align: center;
 }
 .brand-symbol {
     display: block;
-    margin: 0 auto -12px;
+    width: 132px;
+    height: auto;
+    margin: 4px auto 10px;
 }
 .brand-name {
-    line-height: 0;
+    margin: 0;
+    line-height: 1;
 }
 
 .brand-wordmark {
-    display: block;
-    width: 240px;
-    max-width: 100%;
-    height: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
     margin: 0 auto;
-    mix-blend-mode: screen;
 }
+
+.brand-wordmark-primary,
+.brand-wordmark-secondary {
+    display: block;
+    color: #e8eef6;
+    font-weight: 700;
+    letter-spacing: 0.28em;
+    text-indent: 0.28em;
+    text-transform: uppercase;
+}
+
+.brand-wordmark-primary {
+    font-size: 34px;
+    line-height: 1.1;
+    text-shadow: 0 0 18px rgba(22, 139, 255, 0.28);
+}
+
+.brand-wordmark-secondary {
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: 0.4em;
+    text-indent: 0.4em;
+    color: #9ec4e8;
+}
+
 .brand-tagline {
-    margin-top: 14px;
+    margin-top: 10px;
     color: var(--color-text-secondary);
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 500;
     letter-spacing: 0.7px;
-    line-height: 1.55;
+    line-height: 1.45;
+}
+
+.brand-slogan {
+    margin-top: 6px;
+    margin-bottom: 8px;
+    color: #6ea8de;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
 }
 
 .feature-list {
@@ -269,6 +308,7 @@ flex-direction: column;
 }
 .forgot-password {
     display: block;
+    width: fit-content;
     margin: 10px 0 0 auto;
     padding: 0;
     border: 0;
@@ -276,9 +316,11 @@ flex-direction: column;
     color: rgba(76, 146, 220, 0.92);
     font-size: 13px;
     cursor: pointer;
+    text-decoration: none;
 }
 .forgot-password:hover {
     color: rgba(113, 180, 248, 1);
+    text-decoration: underline;
 }
 .login-button {
     width: 100%;
@@ -383,9 +425,12 @@ flex-direction: column;
 }
 .robot-visual {
     display: block;
-    width: 390px;
+    position: relative;
+    z-index: 1;
+    width: 320px;
     max-width: 100%;
     height: auto;
+    margin: 4px auto 8px;
     filter: brightness(1.55) contrast(1.15) saturate(1.15);
     mix-blend-mode: screen;
 }
@@ -445,16 +490,25 @@ flex-direction: column;
     }
 
     .brand-symbol {
-        width: 140px;
+        width: 110px;
+        margin-bottom: 8px;
     }
 
-    .brand-wordmark {
-        width: 210px;
+    .brand-wordmark-primary {
+        font-size: 32px;
+    }
+
+    .brand-wordmark-secondary {
+        font-size: 18px;
     }
 
     .brand-tagline {
         margin-top: 10px;
         font-size: 12px;
+    }
+
+    .brand-slogan {
+        font-size: 11px;
     }
 
     .login-panel {

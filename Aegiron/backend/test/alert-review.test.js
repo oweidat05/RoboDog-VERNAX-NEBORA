@@ -7,6 +7,7 @@ const ALERT = "00000000-0000-4000-8000-000000000002";
 const OWNER = "00000000-0000-4000-8000-000000000003";
 const OTHER = "00000000-0000-4000-8000-000000000004";
 let state, transactions, locks, updates, createFailure, alertFailure, options, lockTail;
+let reviewers, lockOrder, userLockHook;
 
 const db = {
   $transaction: async (callback, transactionOptions) => {
@@ -15,6 +16,13 @@ const db = {
     const current = () => working ?? state;
     const tx = {
       $queryRaw: async (strings, alertId) => {
+        if (strings.join("?").includes('"public"."users"')) {
+          lockOrder.push("user");
+          assert.ok(strings.join("?").includes("FOR UPDATE"));
+          await userLockHook?.();
+          return [{ id: alertId }];
+        }
+        lockOrder.push("alert");
         assert.ok(strings.join("?").includes('SELECT "id" FROM "alerts"'));
         assert.ok(strings.join("?").includes("FOR UPDATE"));
         assert.equal(alertId, ALERT); locks++;
@@ -24,6 +32,10 @@ const db = {
         working = structuredClone(state);
         return [{ id: alertId }];
       },
+      user: { async findUnique({ where }) {
+        const row = reviewers.get(where.id);
+        return row ? { ...row } : null;
+      } },
       alert: {
         findFirst: async ({ where }) => {
           const row = current().alert;
@@ -71,6 +83,8 @@ beforeEach(() => {
   state = { alert: { id: ALERT, robotId: ROBOT, status: "PENDING" }, reviews: new Map() };
   transactions = 0; locks = 0; updates = 0; createFailure = null; alertFailure = null;
   options = null; lockTail = Promise.resolve();
+  reviewers = new Map([OWNER, OTHER].map((id) => [id, { id, isActive: true, deletedAt: null }]));
+  lockOrder = []; userLockHook = null;
 });
 const start = (owner = OWNER, payload = {}) => startRobotAlertReview(ROBOT, ALERT, owner, payload);
 const save = (reviewId, body, owner = OWNER) => updateRobotAlertReview(ROBOT, ALERT, reviewId, owner, body);
@@ -206,3 +220,22 @@ test("controllers use session owner, creation status and forward errors", async 
   await controller.startRobotAlertReview({ ...request, body: { reviewerId: OTHER } }, response, (error) => { forwarded = error; });
   assert.equal(forwarded.status, 400);
 });
+
+
+test("a new review claim locks and rechecks its user before touching the alert", async () => {
+  await start();
+  assert.deepEqual(lockOrder, ["user", "alert"]);
+});
+for (const unavailable of ["disabled", "deleted", "missing"]) {
+  test(`a ${unavailable} user cannot claim an alert after waiting for its account lock`, async () => {
+    userLockHook = () => {
+      if (unavailable === "disabled") reviewers.get(OWNER).isActive = false;
+      if (unavailable === "deleted") reviewers.get(OWNER).deletedAt = new Date();
+      if (unavailable === "missing") reviewers.delete(OWNER);
+    };
+    await assert.rejects(start(), { status: 403 });
+    assert.deepEqual(lockOrder, ["user"]);
+    assert.equal(state.reviews.size, 0); assert.equal(state.alert.status, "PENDING");
+    assert.equal(locks, 0); assert.equal(updates, 0);
+  });
+}

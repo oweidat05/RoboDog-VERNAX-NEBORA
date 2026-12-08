@@ -188,8 +188,8 @@ export async function getRobotAlert(robotId, alertId) {
         widthPx: media.widthPx, heightPx: media.heightPx, capturedAt: media.capturedAt.toISOString(),
         previewAvailable } : null,
       latestReview: review ? {
-        id: review.id, reviewerId: review.reviewerId,
-        reviewer: review.reviewer.displayName, decision: review.decision ? statusName(review.decision) : null,
+        id: review.id, reviewerId: review.reviewerId ?? null,
+        reviewer: review.reviewer?.displayName ?? "Reviewer unavailable", decision: review.decision ? statusName(review.decision) : null,
         notes: review.notes, startedAt: review.startedAt.toISOString(), completedAt: review.completedAt?.toISOString() ?? null,
       } : null,
       tags: row.tagLinks.map((link) => link.tag),

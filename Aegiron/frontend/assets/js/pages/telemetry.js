@@ -994,12 +994,14 @@ function receiveTelemetrySnapshot(snapshot) {
   }
 }
 
+
 function connectTelemetryData() {
   const data = window.aegironRobotData;
   data.subscribe(receiveTelemetrySnapshot);
   receiveTelemetrySnapshot(data.getSnapshot());
   data.start();
 }
+
 async function loadTelemetryHistory(robotId) {
   const range = telemetryState.range;
   const rate = telemetryState.rate;

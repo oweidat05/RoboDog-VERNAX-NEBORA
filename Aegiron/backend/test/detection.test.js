@@ -278,3 +278,15 @@ test("detail rejects invalid IDs and missing or foreign alerts and controller fo
   await controller.getRobotAlert({ params: { robotId: ROBOT, alertId: first.detection.alert.id } }, res, (value) => { throw value; });
   assert.equal(res.code, 200); assert.equal(res.body.alert.id, first.detection.alert.id);
 });
+
+
+test("historical alert review remains readable after its reviewer relation becomes null", async () => {
+  const first = await createRobotDetection(ROBOT, payload());
+  const row = rows.get(`DET-${EVENT}`);
+  row.reviews = [{ id: randomUUID(), reviewerId: null, reviewer: null,
+    decision: "VERIFIED", notes: "Retained history", startedAt: new Date(), completedAt: new Date() }];
+  const detail = await getRobotAlert(ROBOT, first.detection.alert.id);
+  assert.equal(detail.alert.latestReview.reviewerId, null);
+  assert.equal(detail.alert.latestReview.reviewer, "Reviewer unavailable");
+  assert.equal(detail.alert.latestReview.notes, "Retained history");
+});

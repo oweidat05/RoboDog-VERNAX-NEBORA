@@ -154,6 +154,7 @@ function createDatabase({ mustChangePassword = true } = {}) {
           return { count };
         },
       },
+      passwordResetToken: { async updateMany() { return { count: 0 }; } },
       robot: {
         async findMany() { return []; },
       },
@@ -461,6 +462,7 @@ test("HTTP password change replaces the cookie, preserves the JSON contract and 
         user: {
           id: USER_ID,
           username: "admin",
+          email: null,
           displayName: "Fixture Administrator",
           role: "admin",
           isActive: true,

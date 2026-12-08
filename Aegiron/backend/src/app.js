@@ -3,6 +3,7 @@ import cors from "cors";
 import express from "express";
 import helmet from "helmet";
 import { authRouter } from "./routes/auth.routes.js";
+import { isSmtpConfigured } from "./utils/email.js";
 import cookieParser from "cookie-parser";
 import { robotRouter } from "./routes/robot.routes.js";
 const frontendOrigin = process.env.FRONTEND_ORIGIN?.trim();
@@ -15,7 +16,13 @@ if (!frontendOrigin) {
 const allowedOrigins = [frontendOrigin, "http://localhost:5500", "http://127.0.0.1:5500"];
 
 export const app = express();
-app.use(helmet());
+// Frontend runs on another origin/port (e.g. :5500). Default Helmet CORP
+// "same-origin" blocks the browser from reading API responses across ports.
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+  }),
+);
 app.use(
   cors({
     origin: (origin, callback) => {
@@ -45,6 +52,9 @@ app.get("/api/health", (_request, response) => {
     status: "ok",
     service: "aegiron-backend",
     timestamp: new Date().toISOString(),
+    mail: {
+      delivery: isSmtpConfigured() ? "smtp" : "dev-file",
+    },
   });
 });
 app.use((_request, response) => {

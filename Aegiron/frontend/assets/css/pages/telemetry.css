@@ -1,3 +1,37 @@
+.device-trust-panel {
+    margin: 0 0 10px;
+    padding: 14px 16px;
+    border: 1px solid rgba(38, 72, 114, 0.5);
+}
+.device-trust-header {
+    margin-bottom: 10px;
+}
+.device-trust-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--color-text-primary);
+}
+.device-trust-subtitle {
+    margin-top: 4px;
+    font-size: 12px;
+    color: var(--color-text-secondary);
+}
+.device-trust-results {
+    margin: 0;
+    padding-left: 18px;
+    display: grid;
+    gap: 8px;
+    color: var(--color-text-secondary);
+    font-size: 13px;
+    line-height: 1.45;
+}
+.device-trust-results .is-blocked {
+    color: #ff8585;
+}
+.device-trust-results .is-allowed {
+    color: #72e68b;
+}
+
 .telemetry-main {
     min-width: 0;
 }
