@@ -75,8 +75,8 @@ ESPNOW_PMK = bytes(
     ]
 )
 
-# ROBOT_MAC = عنوان الطرف المستقبِل على ESP-NOW
-# Receiving peer wireless address
+# ROBOT_MAC = عنوان ESP32-S3 المشبوكة على الروبوت (مستقبِل الأوامر)
+# Receiving peer: the same S3 module on the robot, not the camera
 # نوعه: 6 بايت
 # Type: 6 bytes
 # كيف يأثر: الرسالة بتنبعت لهذا العنوان فقط (unicast)

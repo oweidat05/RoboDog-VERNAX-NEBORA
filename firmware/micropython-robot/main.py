@@ -15,5 +15,5 @@ def start(channel=1):
 
 
 print("VERNEX robot receiver loaded.")
-print("Robot MAC should be 78:42:1C:6C:CC:DC")
+print("This firmware runs on the ESP32-S3 plugged into the robot, not the camera.")
 print("Start with: import main; main.start()")

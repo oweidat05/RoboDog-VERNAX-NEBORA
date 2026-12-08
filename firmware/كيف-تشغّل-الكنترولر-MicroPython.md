@@ -84,19 +84,22 @@ main.start()
 
 الإرسال لحاله ما يحرّك شي. لازم لوحة ثانية تسمع.
 
-| الدور | اللوحة | المنفذ | المجلد | MAC |
-|---|---|---|---|---|
-| إرسال | ESP32-S3 | `/dev/ttyACM0` | `firmware/micropython-controller/` | `DC:DA:0C:55:19:F0` |
-| استقبال | ESP32-CAM | `/dev/ttyUSB0` | `firmware/micropython-robot/` | `78:42:1C:6C:CC:DC` |
+| الدور | اللوحة | المنفذ | المجلد |
+|---|---|---|---|
+| إرسال | ESP32-S3 باليد | `/dev/ttyACM0` | `firmware/micropython-controller/` |
+| استقبال | **نفس** ESP32-S3 على الروبوت | ثاني ACM (غالبًا `/dev/ttyACM1`) | `firmware/micropython-robot/` |
+
+الكاميرا ما عليها كود الأوامر. المستقبِل قطعة S3 زي المرسل، مشبوكة على الروبوت.
 
 نفس القناة `1` ونفس `lab_keys.py` على الطرفين.
 
 ```bash
-sudo chmod 666 /dev/ttyUSB0
-mpremote connect /dev/ttyUSB0 cp lab_keys.py robot.py main.py :
+ls /dev/ttyACM*
+sudo chmod 666 /dev/ttyACM1
+mpremote connect /dev/ttyACM1 cp lab_keys.py robot.py main.py :
 ```
 
-REPL الكاميرا:
+REPL لوحة الروبوت (S3):
 
 ```python
 import main
@@ -156,11 +159,11 @@ import main
 main.start()
 ```
 
-استقبال (CAM):
+استقبال (S3 على الروبوت):
 
 ```bash
-sudo chmod 666 /dev/ttyUSB0
-mpremote connect /dev/ttyUSB0 cp lab_keys.py robot.py main.py :
+sudo chmod 666 /dev/ttyACM1
+mpremote connect /dev/ttyACM1 cp lab_keys.py robot.py main.py :
 ```
 
 ```python

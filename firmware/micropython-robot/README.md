@@ -5,14 +5,17 @@
 الكنترولر (إرسال): `../micropython-controller/`  
 الروبوت (استقبال): هذا المجلد.
 
-لوحة المختبر: ESP32-CAM على `/dev/ttyUSB0`  
-MAC المتوقع: `78:42:1C:6C:CC:DC`
+اللوحة: **نفس ESP32-S3 تبع الإرسال**، مشبوكة على الروبوت (مو الكاميرا).
+
+لما اليد على `/dev/ttyACM0`، هاللوحة غالبًا `/dev/ttyACM1`. تأكد بـ `ls /dev/ttyACM*`.
+
+اطبع MAC من `main.start()` وحطّه `ROBOT_MAC` في `lab_keys.py` عند المرسل.
 
 ## رفع الملفات
 
 ```bash
-mpremote connect /dev/ttyUSB0 cp lab_keys.py robot.py main.py :
-mpremote connect /dev/ttyUSB0 ls :
+mpremote connect /dev/ttyACM1 cp lab_keys.py robot.py main.py :
+mpremote connect /dev/ttyACM1 ls :
 ```
 
 `lab_keys.py` نفس ملف الكنترولر (PMK/LMK + MAC الطرفين).

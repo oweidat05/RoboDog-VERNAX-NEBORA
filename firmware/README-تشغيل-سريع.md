@@ -9,8 +9,9 @@
 
 ## ماذا لدينا؟
 
-- إرسال: ESP32-S3 على `/dev/ttyACM0` — `micropython-controller/`
-- استقبال: ESP32-CAM على `/dev/ttyUSB0` — `micropython-robot/`
+- إرسال: ESP32-S3 باليد على `/dev/ttyACM0` — `micropython-controller/`
+- استقبال: **نفس نوع اللوحة** ESP32-S3 المشبوكة على الروبوت — `micropython-robot/` (غالبًا `/dev/ttyACM1`)
+- الكاميرا منفصلة؛ ما تستقبل أوامر الحركة
 - أوامر `F/B/L/R/S` عبر ESP-NOW مشفّر (نفس المفاتيح والقناة)
 
 ---
@@ -36,10 +37,11 @@ firmware/python-controller/        ← ديمو واختبارات على الك
 
 | الشيء | القيمة |
 |---|---|
-| MAC الكنترولر (مرسِل) | `DC:DA:0C:55:19:F0` |
-| منفذ الكنترولر | `/dev/ttyACM0` |
-| MAC الروبوت (مستقبِل) | `78:42:1C:6C:CC:DC` |
-| منفذ الروبوت | `/dev/ttyUSB0` |
+| MAC الكنترولر (مرسِل، باليد) | `DC:DA:0C:55:19:F0` |
+| منفذ الإرسال | `/dev/ttyACM0` |
+| لوحة الاستقبال | ESP32-S3 على جسم الروبوت |
+| منفذ الاستقبال | ثاني `ttyACM*` (غالبًا `/dev/ttyACM1`) |
+| MAC المستقبِل | اطبعه من `main.start()` وحطه في `ROBOT_MAC` عند المرسل |
 | Serial | `115200` |
 | القناة | `1` |
 | حجم الحزمة | 8 بايت |
@@ -49,11 +51,12 @@ firmware/python-controller/        ← ديمو واختبارات على الك
 
 ## تشغيل سريع — الاستقبال أولًا ثم الإرسال
 
-روبوت (استقبال):
+روبوت — نفس الـ S3 المشبوكة عليه (استقبال):
 
 ```bash
-sudo chmod 666 /dev/ttyUSB0
-mpremote connect /dev/ttyUSB0 cp lab_keys.py robot.py main.py :
+ls /dev/ttyACM*
+sudo chmod 666 /dev/ttyACM1
+mpremote connect /dev/ttyACM1 cp lab_keys.py robot.py main.py :
 ```
 
 ```python
@@ -81,5 +84,5 @@ main.start()
 
 - ما في منفذ → كيبل/USB
 - Permission denied → صلاحيات
-- `ack=False` → شغّل الاستقبال على `/dev/ttyUSB0` أول، أو راجع المفاتيح/القناة/MAC
+- `ack=False` → شغّل الاستقبال على S3 الروبوت أول، أو راجع المفاتيح/القناة/`ROBOT_MAC`
 - تريد تفهم ليش بالعمق → ملف الشرح للمبتدئين
