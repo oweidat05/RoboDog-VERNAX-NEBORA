@@ -9,20 +9,25 @@
 
 ## ماذا لدينا؟
 
-- شريحة ESP32-S3
-- عليها MicroPython
-- ملفات المشروع: `lab_keys.py` + `controller.py` + `main.py`
-- ترسل أوامر `F/B/L/R/S` عبر ESP-NOW مشفّر
+- إرسال: ESP32-S3 على `/dev/ttyACM0` — `micropython-controller/`
+- استقبال: ESP32-CAM على `/dev/ttyUSB0` — `micropython-robot/`
+- أوامر `F/B/L/R/S` عبر ESP-NOW مشفّر (نفس المفاتيح والقناة)
 
 ---
 
 ## المسارات
 
 ```text
-/home/oweidat/cyber/VERNEX-NEBORA-بدون-دوكر/firmware/micropython-controller/lab_keys.py
-/home/oweidat/cyber/VERNEX-NEBORA-بدون-دوكر/firmware/micropython-controller/controller.py
-/home/oweidat/cyber/VERNEX-NEBORA-بدون-دوكر/firmware/micropython-controller/main.py
-/home/oweidat/cyber/VERNEX-NEBORA-بدون-دوكر/firmware/python-controller/
+firmware/micropython-controller/   ← وين تشغّل الإرسال
+firmware/micropython-robot/        ← وين تشغّل الاستقبال
+firmware/python-controller/        ← ديمو واختبارات على الكمبيوتر
+```
+
+على الجهاز:
+
+```text
+/home/oweidat/cyber/VERNEX-NEBORA-بدون-دوكر/firmware/micropython-controller/
+/home/oweidat/cyber/VERNEX-NEBORA-بدون-دوكر/firmware/micropython-robot/
 ```
 
 ---
@@ -31,15 +36,32 @@
 
 | الشيء | القيمة |
 |---|---|
-| MAC الكنترولر | `DC:DA:0C:55:19:F0` |
-| المنفذ | `/dev/ttyACM0` |
+| MAC الكنترولر (مرسِل) | `DC:DA:0C:55:19:F0` |
+| منفذ الكنترولر | `/dev/ttyACM0` |
+| MAC الروبوت (مستقبِل) | `78:42:1C:6C:CC:DC` |
+| منفذ الروبوت | `/dev/ttyUSB0` |
 | Serial | `115200` |
+| القناة | `1` |
 | حجم الحزمة | 8 بايت |
 | الأوامر | `F B L R S` |
 
 ---
 
-## تشغيل سريع
+## تشغيل سريع — الاستقبال أولًا ثم الإرسال
+
+روبوت (استقبال):
+
+```bash
+sudo chmod 666 /dev/ttyUSB0
+mpremote connect /dev/ttyUSB0 cp lab_keys.py robot.py main.py :
+```
+
+```python
+import main
+main.start()
+```
+
+كنترولر (إرسال):
 
 ```bash
 sudo chmod 666 /dev/ttyACM0
@@ -51,7 +73,7 @@ import main
 main.start()
 ```
 
-ثم اكتب الأمر واضغط Enter.
+على الكنترولر اكتب `F` ثم Enter. على الروبوت: `recv F counter=0`.
 
 ---
 
@@ -59,5 +81,5 @@ main.start()
 
 - ما في منفذ → كيبل/USB
 - Permission denied → صلاحيات
-- `ack=False` → غالبًا الطرف المستقبِل مش جاهز أو مفاتيح/قناة
+- `ack=False` → شغّل الاستقبال على `/dev/ttyUSB0` أول، أو راجع المفاتيح/القناة/MAC
 - تريد تفهم ليش بالعمق → ملف الشرح للمبتدئين

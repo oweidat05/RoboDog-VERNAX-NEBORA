@@ -80,7 +80,43 @@ main.start()
 
 ---
 
-## 4) أرسل أوامر بوعي
+## 4) شغّل الاستقبال على الروبوت (قبل أو مع الإرسال)
+
+الإرسال لحاله ما يحرّك شي. لازم لوحة ثانية تسمع.
+
+| الدور | اللوحة | المنفذ | المجلد | MAC |
+|---|---|---|---|---|
+| إرسال | ESP32-S3 | `/dev/ttyACM0` | `firmware/micropython-controller/` | `DC:DA:0C:55:19:F0` |
+| استقبال | ESP32-CAM | `/dev/ttyUSB0` | `firmware/micropython-robot/` | `78:42:1C:6C:CC:DC` |
+
+نفس القناة `1` ونفس `lab_keys.py` على الطرفين.
+
+```bash
+sudo chmod 666 /dev/ttyUSB0
+mpremote connect /dev/ttyUSB0 cp lab_keys.py robot.py main.py :
+```
+
+REPL الكاميرا:
+
+```python
+import main
+main.start()
+```
+
+ماذا يحدث؟
+
+1. راديو + ESP-NOW + PMK/LMK
+2. يسمح فقط بـ MAC الكنترولر
+3. ينتظر حزمة 8 بايت
+4. يرفض عداد قديم (replay)
+5. يطبع `recv F` و `motion forward`
+
+ليش نبدأ بالاستقبال؟  
+حتى لما الكنترولر يبعت، في طرف فاهم الرسالة. `ack=True` بدون هالخطوة ممكن، بس ما في حركة/طباعة أوامر.
+
+---
+
+## 5) أرسل أوامر بوعي
 
 اكتب:
 
@@ -98,7 +134,7 @@ F
 
 ---
 
-## 5) أوقف بشكل صحيح
+## 6) أوقف بشكل صحيح
 
 `Ctrl-C` يقطع حلقة بايثون ويرجعك للـ REPL.
 
@@ -108,9 +144,23 @@ F
 
 ## أوامر مختصرة للمراجع
 
+إرسال (S3):
+
 ```bash
 sudo chmod 666 /dev/ttyACM0
 mpremote connect /dev/ttyACM0 cp lab_keys.py controller.py main.py :
+```
+
+```python
+import main
+main.start()
+```
+
+استقبال (CAM):
+
+```bash
+sudo chmod 666 /dev/ttyUSB0
+mpremote connect /dev/ttyUSB0 cp lab_keys.py robot.py main.py :
 ```
 
 ```python
