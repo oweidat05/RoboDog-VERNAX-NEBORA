@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
 import { test } from "node:test";
 import { createServer } from "node:http";
+import { setImmediate as nextTurn } from "node:timers/promises";
 import express from "express";
 import { createCameraStreamRelay } from "../src/services/camera-stream-relay.js";
 
@@ -9,6 +11,80 @@ async function serve(handler) {
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   return { url: `http://127.0.0.1:${server.address().port}`, server,
     close: () => new Promise((resolve) => { server.closeAllConnections(); server.close(resolve); }) };
+}
+
+class CameraViewer extends EventEmitter {
+  headersSent = false;
+  destroyed = false;
+  writableEnded = false;
+  destroyCount = 0;
+  chunks = [];
+
+  status() { return this; }
+  set() { return this; }
+  flushHeaders() { this.headersSent = true; }
+
+  write(chunk) {
+    this.chunks.push(Buffer.from(chunk).toString("latin1"));
+    return !this.paused;
+  }
+
+  close() {
+    this.destroyed = true;
+    this.emit("close");
+  }
+
+  destroy() {
+    this.destroyCount++;
+    this.close();
+  }
+
+  end() {
+    this.writableEnded = true;
+    if (!this.paused) this.close();
+  }
+}
+
+function cameraRelayFixture(t, options = {}) {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const signals = [];
+  const viewers = [];
+  let push;
+  let endSource;
+  const relay = createCameraStreamRelay({
+    ...options,
+    fetcher: async (_url, { signal }) => {
+      signals.push(signal);
+      return {
+        status: 200,
+        headers: new Headers({ "content-type": "multipart/x-mixed-replace; boundary=frame" }),
+        body: new ReadableStream({
+          start(controller) {
+            push = part => controller.enqueue(Buffer.from(part, "latin1"));
+            endSource = () => controller.close();
+            signal.addEventListener("abort", () => controller.error(new Error("Camera fixture aborted")), { once: true });
+          },
+        }),
+      };
+    },
+  });
+  t.after(() => {
+    for (const viewer of viewers) {
+      if (!viewer.destroyed) viewer.close();
+    }
+  });
+  return {
+    signals,
+    push: part => push(part),
+    endSource: () => endSource(),
+    attach({ paused = false } = {}) {
+      const viewer = new CameraViewer();
+      viewer.paused = paused;
+      viewers.push(viewer);
+      relay.attach({ cameraId: "cam", url: "http://camera.fixture/stream" }, viewer);
+      return viewer;
+    },
+  };
 }
 
 test("camera source validates IDs, robot ownership and explicit server configuration", async (t) => {
@@ -69,6 +145,142 @@ test("real HTTP relay shares one upstream and releases it after all viewers disc
   assert.equal(connections, 1);
   a.abort(); b.abort();
   await closed;
+});
+
+test("a fast viewer keeps receiving while a slow viewer waits, and queued MJPEG bytes stay in order", async (t) => {
+  const relay = cameraRelayFixture(t);
+  const slow = relay.attach({ paused: true });
+  const fast = relay.attach();
+  const parts = ["--fr", "ame\r\nContent-Type: image/jpeg\r\n\r\n", "\xff\xd8\xff\xd9\r\n"];
+  for (const part of parts) relay.push(part);
+  await nextTurn();
+
+  assert.deepEqual(fast.chunks, parts, "The fast viewer must receive the next camera bytes before drain.");
+  assert.deepEqual(slow.chunks, [parts[0]]);
+  assert.equal(relay.signals.length, 1);
+
+  slow.emit("drain");
+  await nextTurn();
+  assert.equal(slow.chunks.join(""), parts.join(""));
+  assert.equal(slow.listenerCount("drain"), 1, "A blocked flush must wait for the next drain.");
+
+  relay.push("--frame");
+  await nextTurn();
+  assert.equal(fast.chunks.at(-1), "--frame");
+  assert.equal(slow.chunks.join(""), parts.join(""));
+
+  slow.paused = false;
+  slow.emit("drain");
+  assert.equal(slow.chunks.at(-1), "--frame");
+  assert.equal(slow.listenerCount("drain"), 0);
+  t.mock.timers.tick(5_000);
+  assert.equal(slow.destroyed, false);
+});
+
+test("camera queue overflow disconnects only the lagging viewer", async (t) => {
+  const relay = cameraRelayFixture(t, { maxQueuedBytes: 4 });
+  const fast = relay.attach();
+  const slow = relay.attach({ paused: true });
+  relay.push("first");
+  relay.push("ab");
+  relay.push("cd");
+  await nextTurn();
+  assert.equal(slow.destroyed, false, "Exactly four queued bytes fit the limit.");
+
+  relay.push("e");
+  await nextTurn();
+  assert.equal(slow.destroyCount, 1);
+  assert.equal(slow.listenerCount("drain"), 0);
+  assert.equal(slow.listenerCount("close"), 0);
+  slow.emit("drain");
+  assert.deepEqual(slow.chunks, ["first"]);
+  assert.deepEqual(fast.chunks, ["first", "ab", "cd", "e"]);
+  assert.equal(relay.signals[0].aborted, false);
+
+  fast.close();
+  assert.equal(relay.signals[0].aborted, true);
+});
+
+test("a viewer closing during drain releases its timer and a stalled peer times out independently", async (t) => {
+  const relay = cameraRelayFixture(t, { drainMs: 100 });
+  const fast = relay.attach();
+  const closed = relay.attach({ paused: true });
+  const stalled = relay.attach({ paused: true });
+  relay.push("first");
+  relay.push("queued");
+  await nextTurn();
+
+  closed.close();
+  assert.equal(closed.listenerCount("drain"), 0);
+  t.mock.timers.tick(99);
+  assert.equal(stalled.destroyed, false);
+  t.mock.timers.tick(1);
+  assert.equal(stalled.destroyCount, 1);
+  assert.equal(stalled.listenerCount("drain"), 0);
+  assert.equal(closed.destroyCount, 0);
+  assert.equal(fast.destroyed, false);
+  assert.equal(relay.signals[0].aborted, false);
+
+  relay.push("after");
+  await nextTurn();
+  assert.deepEqual(fast.chunks, ["first", "queued", "after"]);
+  assert.deepEqual(stalled.chunks, ["first"]);
+  assert.deepEqual(closed.chunks, ["first"]);
+});
+
+test("camera source closure clears queued data and a reconnect opens one fresh upstream", async (t) => {
+  const relay = cameraRelayFixture(t);
+  const slow = relay.attach({ paused: true });
+  const fast = relay.attach();
+  relay.push("first");
+  relay.push("queued");
+  await nextTurn();
+
+  relay.endSource();
+  await nextTurn();
+  assert.equal(slow.destroyCount, 1);
+  assert.equal(fast.destroyCount, 1);
+  assert.equal(slow.listenerCount("drain"), 0);
+  assert.equal(relay.signals[0].aborted, true);
+
+  const reconnected = relay.attach();
+  const secondViewer = relay.attach();
+  relay.push("new source");
+  await nextTurn();
+  t.mock.timers.tick(5_000);
+  assert.equal(slow.destroyCount, 1);
+  assert.deepEqual(slow.chunks, ["first"]);
+  assert.equal(relay.signals.length, 2);
+  assert.deepEqual(reconnected.chunks, ["new source"]);
+  assert.deepEqual(secondViewer.chunks, ["new source"]);
+});
+
+test("viewer lifetime ends gracefully and preserves the deadline for blocked writes", async (t) => {
+  const relay = cameraRelayFixture(t, { viewerLifetimeMs: 50, drainMs: 100 });
+  const fast = relay.attach();
+  const recovering = relay.attach({ paused: true });
+  const stalled = relay.attach({ paused: true });
+  relay.push("first");
+  relay.push("queued");
+  await nextTurn();
+
+  t.mock.timers.tick(50);
+  assert.equal(fast.writableEnded, true);
+  assert.equal(recovering.writableEnded, true, "Expiry must let accepted bytes finish.");
+  assert.equal(stalled.writableEnded, true);
+  assert.equal(recovering.destroyCount, 0);
+  assert.equal(stalled.destroyCount, 0);
+  assert.equal(relay.signals[0].aborted, true);
+
+  recovering.close();
+  t.mock.timers.tick(49);
+  assert.equal(stalled.destroyCount, 0);
+  t.mock.timers.tick(1);
+  assert.equal(stalled.destroyCount, 1);
+  assert.equal(recovering.destroyCount, 0);
+  assert.equal(fast.destroyCount, 0);
+  assert.deepEqual(recovering.chunks, ["first"]);
+  assert.deepEqual(stalled.chunks, ["first"]);
 });
 
 test("relay rejects a non-MJPEG response and times out an idle source", { timeout: 5000 }, async (t) => {

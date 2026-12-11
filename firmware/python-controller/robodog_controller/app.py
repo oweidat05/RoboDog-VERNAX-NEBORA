@@ -23,6 +23,7 @@ from typing import Optional
 from .functions import ControllerFunctions, ControllerInputs
 from .protocol import (
     AckPacket,
+    LabCommand,
     axes_to_lab_command,
     decode_incoming,
 )
@@ -68,42 +69,55 @@ def _read_keyboard(inputs: ControllerInputs) -> bool:
     return True
 
 
+def _command_packet(ctrl: ControllerFunctions, mode: str) -> tuple[bytes, str]:
+    if mode == "pdf":
+        payload = ctrl.next_cmd_bytes()
+        return payload, payload.hex()
+    ctrl.status.sequence += 1
+    command = axes_to_lab_command(ctrl.scaled_axes(), enabled=ctrl.status.enabled)
+    payload = LabCommand(counter=ctrl.status.sequence, command=command).pack()
+    return payload, f"{command} counter={ctrl.status.sequence}"
+
+
+def _stop_and_close(ctrl: ControllerFunctions, transport: Transport, mode: str) -> None:
+    ctrl.request_stop()
+    ctrl.set_bend(False)
+    ctrl.clear_aux_latch()
+    try:
+        payload, _ = _command_packet(ctrl, mode)
+        transport.send(payload)
+    finally:
+        transport.close()
+
+
 def run_demo(ctrl: ControllerFunctions, transport: Transport, mode: str, ticks: int) -> None:
     """Deterministic demo proving PDF functions → packets."""
-    print("=== VERNEX NEBORA controller demo ===")
-    print("mode=", mode, "ticks=", ticks)
+    try:
+        print("=== VERNEX NEBORA controller demo ===")
+        print("mode=", mode, "ticks=", ticks)
 
-    # Neutral + enable arm
-    ctrl.apply_inputs(ControllerInputs(enable_held=True))
-    print("armed:", ctrl.ui_snapshot())
+        # Neutral + enable arm
+        ctrl.apply_inputs(ControllerInputs(enable_held=True))
+        print("armed:", ctrl.ui_snapshot())
 
-    # Walk forward with bend
-    ctrl.set_bend(True)
-    for i in range(ticks):
-        if i < ticks // 2:
-            ctrl.set_forward(80)
-            ctrl.set_lateral(0)
-        else:
-            ctrl.set_forward(40)
-            ctrl.set_yaw(30)
-        ctrl.set_enable(True)
-        if mode == "pdf":
-            payload = ctrl.next_cmd_bytes()
+        # Walk forward with bend
+        ctrl.set_bend(True)
+        for i in range(ticks):
+            if i < ticks // 2:
+                ctrl.set_forward(80)
+                ctrl.set_lateral(0)
+            else:
+                ctrl.set_forward(40)
+                ctrl.set_yaw(30)
+            ctrl.set_enable(True)
+            payload, label = _command_packet(ctrl, mode)
             transport.send(payload)
-            label = payload.hex()
-        else:
-            ctrl.status.sequence += 1
-            cmd = axes_to_lab_command(ctrl.scaled_axes(), enabled=ctrl.status.enabled)
-            from .protocol import LabCommand
+            if i % 10 == 0:
+                print(f"tick={i:02d} ui={ctrl.ui_snapshot()} wire={label}")
+            time.sleep(1.0 / ctrl.config.cmd_rate_hz)
+    finally:
+        _stop_and_close(ctrl, transport, mode)
 
-            payload = LabCommand(counter=ctrl.status.sequence, command=cmd).pack()
-            transport.send(payload)
-            label = f"{cmd} counter={ctrl.status.sequence}"
-        if i % 10 == 0:
-            print(f"tick={i:02d} ui={ctrl.ui_snapshot()} wire={label}")
-        time.sleep(1.0 / ctrl.config.cmd_rate_hz)
-
-    ctrl.request_stop()
     print("stopped:", ctrl.ui_snapshot())
     if isinstance(transport, MockTransport):
         print(f"packets_sent={len(transport.sent)}")
@@ -114,11 +128,10 @@ def run_demo(ctrl: ControllerFunctions, transport: Transport, mode: str, ticks: 
 
 
 def run_interactive(ctrl: ControllerFunctions, transport: Transport, mode: str) -> None:
-    print(__doc__)
-    print("Type commands then Enter. Example: w / s / a / d / e / b / x / space / q")
-    inputs = ControllerInputs()
-    enable = False
     try:
+        print(__doc__)
+        print("Type commands then Enter. Example: w / s / a / d / e / b / x / space / q")
+        enable = False
         while True:
             line = sys.stdin.readline()
             if not line:
@@ -163,18 +176,7 @@ def run_interactive(ctrl: ControllerFunctions, transport: Transport, mode: str) 
             inputs.enable_held = enable and not inputs.stop_request
             ctrl.apply_inputs(inputs)
 
-            if mode == "pdf":
-                payload = ctrl.next_cmd_bytes()
-            else:
-                ctrl.status.sequence += 1
-                from .protocol import LabCommand
-
-                cmd = axes_to_lab_command(
-                    ctrl.scaled_axes(), enabled=ctrl.status.enabled
-                )
-                payload = LabCommand(
-                    counter=ctrl.status.sequence, command=cmd
-                ).pack()
+            payload, _ = _command_packet(ctrl, mode)
             transport.send(payload)
 
             incoming = transport.receive()
@@ -188,22 +190,18 @@ def run_interactive(ctrl: ControllerFunctions, transport: Transport, mode: str) 
                     )
             print(ctrl.ui_snapshot(), "tx", payload.hex())
     finally:
-        ctrl.request_stop()
-        transport.close()
+        _stop_and_close(ctrl, transport, mode)
 
 
 def main(argv: Optional[list[str]] = None) -> int:
     args = _parse_args(argv)
     ctrl = ControllerFunctions()
     transport = _build_transport(args)
-    try:
-        # Mock bring-up defaults to a deterministic demo so CI/humans can verify ready.
-        if args.demo or args.transport == "mock":
-            run_demo(ctrl, transport, args.mode, args.ticks)
-        else:
-            run_interactive(ctrl, transport, args.mode)
-    finally:
-        transport.close()
+    # Mock bring-up defaults to a deterministic demo so CI/humans can verify ready.
+    if args.demo or args.transport == "mock":
+        run_demo(ctrl, transport, args.mode, args.ticks)
+    else:
+        run_interactive(ctrl, transport, args.mode)
     return 0
 
 

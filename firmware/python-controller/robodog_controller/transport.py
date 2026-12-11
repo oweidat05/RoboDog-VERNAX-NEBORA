@@ -48,12 +48,13 @@ class SerialTransport(Transport):
             raise RuntimeError(
                 "pyserial is required for SerialTransport. pip install pyserial"
             ) from exc
-        self._serial = serial.Serial(port, baudrate=baud, timeout=0.05)
+        self._serial = serial.Serial(port, baudrate=baud, timeout=0.05, write_timeout=0.25)
 
     def send(self, payload: bytes) -> None:
         # Simple length-prefixed frame: 0xAA 0x55 | len | payload
         frame = b"\xaa\x55" + bytes([len(payload) & 0xFF]) + payload
-        self._serial.write(frame)
+        if self._serial.write(frame) != len(frame):
+            raise OSError("The serial bridge did not accept the complete frame.")
 
     def receive(self, timeout: float = 0.0) -> Optional[bytes]:
         waiting = self._serial.in_waiting

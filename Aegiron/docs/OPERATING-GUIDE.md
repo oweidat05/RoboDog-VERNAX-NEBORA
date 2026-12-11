@@ -110,17 +110,16 @@ python -m http.server 5500 --bind 0.0.0.0
 ```powershell
 npm test
 npm run test:frontend
-npm run test:telemetry:db
-npm run test:detections:db
-npm run test:ai-sender:db
-npm run test:health-monitor:db
-npm run test:runtime-telemetry:db
-npm run test:slam:db
-npm run test:slam-sender:db
-npm run test:acceptance:db
+npm run test:postgres
 ```
 
-أوامر `:db` تحتاج قاعدة التطوير المحلية المهيأة؛ بعضها يحتاج Python فعليًا لتشغيل عميل الإرسال. راجع نتيجة التنفيذ وأي اختبار `skipped`؛ نجاح أمر مع تخطي حالة لا يثبت اختبارها. نتيجة آخر تشغيل وحدود ما اختُبر موجودة في [تقرير القبول](../backend/docs/acceptance-report.md). هذه الاختبارات تتحقق من التطبيق والعقود، ويكملها اختبار الأجهزة الوارد في [تسليم الفريق](TEAM-HANDOFF.md).
+يشغّل `test:postgres` قاعدة PostgreSQL مؤقتة على منفذ محلي خاص، ويطبّق عليها
+الـmigrations ويتحقق من هويتها قبل الاختبارات. يغلقها ويحذف ملفاتها بعد التشغيل.
+تحتاج إلى Prisma Client مولّد، وأدوات PostgreSQL، وPython 3.10 أو أحدث.
+على Windows يبحث المشغّل عن PostgreSQL 18 في مسار التثبيت المعتاد. إذا ثبتّه
+في مكان آخر، عرّف `AEGIRON_TEST_PG_BIN` بمسار مجلد `bin`. أوامر الاختبارات
+المحددة مثل `npm run test:slam:db` تستخدم نفس المشغّل.
+تفحص هذه الاختبارات التطبيق والعقود، ويكملها اختبار الأجهزة الوارد في [تسليم الفريق](TEAM-HANDOFF.md).
 
 عند الرغبة الصريحة في تجربة حساسات مصطنعة محليًا فقط، افتح طرفية ثالثة في `backend`:
 

@@ -34,12 +34,22 @@ function setup({ allowed = true } = {}) {
   };
 }
 class Node {
-  constructor() { this.children = []; this.dataset = {}; this.handlers = {}; this.value = ''; this.attributes = {}; this.hidden = false; }
+  constructor(document) {
+    this.document = document;
+    this.children = []; this.dataset = {}; this.handlers = {}; this.value = ''; this.attributes = {}; this.hidden = false;
+  }
   set textContent(value) { this.text = String(value); this.children = []; }
   get textContent() { return (this.text || '') + this.children.map((child) => child.textContent).join(''); }
   set innerHTML(_) { throw Error('HTML injection attempted'); }
   append(...nodes) { this.children.push(...nodes); }
-  replaceChildren(...nodes) { this.text = ''; this.children = nodes; }
+  replaceChildren(...nodes) {
+    if (this.document && this.children.some(child => child.contains(this.document.activeElement))) {
+      this.document.activeElement = this.document.body;
+    }
+    this.text = ''; this.children = nodes;
+  }
+  contains(target) { return target === this || this.children.some(child => child.contains(target)); }
+  focus(options) { this.focusOptions = options; this.document.activeElement = this; }
   setAttribute(key, value) { this.attributes[key] = value; }
   addEventListener(name, fn) { this.handlers[name] = fn; }
   click() { this.handlers.click?.({}); }
@@ -51,12 +61,12 @@ function mount(h, withPage = false) {
   total.dataset.alertSummary = 'total'; latest.querySelector = () => content;
   selectors.set('[data-alert-count]', [badge]); selectors.set('[data-alert-summary]', [total]);
   selectors.set('[data-latest-alert]', [latest]); selectors.set('[data-recent-alerts]', [recent]);
-  const document = { createElement: () => new Node(), body: new Node(),
+  const document = { createElement: () => new Node(document), body: new Node(),
     querySelectorAll: (key) => selectors.get(key) ?? [], querySelector: (key) => selectors.get(key)?.[0] ?? null,
     getElementById: (key) => ids.get(key), addEventListener(name, fn) { events[name] = fn; } };
   if (withPage) {
-    for (const key of ['alerts-table-body', 'alerts-pagination', 'results-summary', 'alerts-filter-form', 'page-size', 'auto-refresh', 'alerts-export', 'alerts-refresh']) selectors.set('[data-' + key + ']', [new Node()]);
-    for (const key of ['status', 'confidence', 'search', 'range']) ids.set('alert-' + key, new Node());
+    for (const key of ['alerts-table-body', 'alerts-pagination', 'results-summary', 'alerts-filter-form', 'page-size', 'auto-refresh', 'alerts-export', 'alerts-refresh']) selectors.set('[data-' + key + ']', [new Node(document)]);
+    for (const key of ['status', 'confidence', 'search', 'range']) ids.set('alert-' + key, new Node(document));
     document.querySelector('[data-page-size]').value = '10';
   }
   h.context.document = document;
@@ -138,6 +148,97 @@ test('all metadata pages include one shared alert source and migrated pages cont
     if (['dashboard', 'live-monitoring', 'alerts'].includes(name)) assert.doesNotMatch(html, /ALT-2025|89%|May 20, 2025|vs yesterday/);
   }
   assert.doesNotMatch(read('assets/js/pages/alerts.js'), /MOCK_ALERT_TOTAL|baseAlertRecords/);
+});
+
+test('alert refresh restores the focused record or moves to the results summary when it disappears', async () => {
+  const h = setup(), ui = mount(h, true);
+  await flush();
+  const table = ui.document.querySelector('[data-alerts-table-body]');
+  const details = () => table.children[0].children.at(-1).children[0];
+  const summary = ui.document.querySelector('[data-results-summary]');
+  const request = defer();
+  h.respond(() => request.promise);
+  details().focus();
+  h.tick();
+  assert.equal(ui.document.activeElement, details(), 'Starting a periodic refresh must retain the focused link.');
+  request.resolve(response());
+  await flush();
+  assert.equal(ui.document.activeElement, details());
+
+  h.respond(async (id, query) => ({ ...response(id, query), alerts: [alert('replacement')] }));
+  await h.data.refresh();
+  assert.equal(ui.document.activeElement, summary);
+  assert.equal(summary.focusOptions, undefined, 'The fallback can scroll into view.');
+
+  const search = ui.ids.get('alert-search');
+  search.focus();
+  await h.data.refresh();
+  assert.equal(ui.document.activeElement, search);
+
+  details().focus();
+  h.select('other');
+  assert.equal(ui.document.activeElement, summary);
+  await flush();
+  details().focus();
+  h.select(null, Object.assign(new Error('Forbidden'), { status: 403 }));
+  assert.equal(ui.document.activeElement, ui.document.body);
+  h.data.stop();
+});
+
+test('pagination keeps keyboard focus across refresh and only requests one valid page per click', async () => {
+  const h = setup(), ui = mount(h, true);
+  const page = (id, query) => ({ ...response(id, query), totalCount: 11, totalPages: 2 });
+  h.respond(async (id, query) => page(id, query));
+  await flush();
+  await h.data.refresh();
+  const navigation = ui.document.querySelector('[data-alerts-pagination]');
+  const next = navigation.children.at(-1);
+  next.focus();
+  const pending = defer();
+  h.respond(() => pending.promise);
+  const before = h.requests.length;
+  next.click();
+  await flush();
+  assert.equal(ui.document.activeElement, next);
+  assert.equal(next.attributes['aria-disabled'], 'true');
+  next.click();
+  await flush();
+  const request = h.requests.at(-1);
+  assert.equal(h.requests.length, before + 1);
+  assert.equal(request.query.page, 2);
+  pending.resolve(page(request.id, request.query));
+  await flush();
+  assert.equal(ui.document.activeElement, next);
+  assert.equal(next.attributes['aria-disabled'], 'true');
+  assert.equal(navigation.children[0].attributes['aria-disabled'], 'false');
+  h.data.stop();
+});
+
+test('previous returns to an available page when the alert list shrinks', async () => {
+  const h = setup(), ui = mount(h, true);
+  await flush();
+  const navigation = ui.document.querySelector('[data-alerts-pagination]');
+  const previous = navigation.children[0];
+  for (const totalPages of [1, 0]) {
+    h.respond(async (id, query) => ({ ...response(id, query), totalCount: 41, totalPages: 5 }));
+    h.data.setQuery({ page: 5 });
+    await flush();
+    h.respond(async (id, query) => ({
+      ...response(id, query), totalCount: totalPages, totalPages,
+      alerts: totalPages && query.page === 1 ? [alert()] : [],
+    }));
+    await h.data.refresh();
+    assert.equal(previous.attributes['aria-disabled'], 'false');
+    previous.focus();
+    const before = h.requests.length;
+    previous.click();
+    await flush();
+    assert.equal(h.requests.length, before + 1);
+    assert.equal(h.requests.at(-1).query.page, 1);
+    assert.equal(ui.document.activeElement, previous);
+    assert.equal(previous.attributes['aria-disabled'], 'true');
+  }
+  h.data.stop();
 });
 
 test('alert API encodes filters, uses session and rejects inconsistent envelopes', async () => {

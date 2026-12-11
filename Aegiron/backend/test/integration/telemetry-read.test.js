@@ -1,4 +1,6 @@
+import "./require-owned-postgres.js";
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { test, after } from "node:test";
 import { prisma } from "../../src/config/database.js";
 import { Prisma } from "../../generated/prisma/client.ts";
@@ -178,11 +180,9 @@ test("PostgreSQL: an unaligned 24-hour window stays within the chart point limit
 });
 
 test("PostgreSQL: the first page waits for the ingestion gate before freezing its view", async (t) => {
-  const robot = await prisma.robot.findFirst({ select: { id: true } });
-  if (!robot) {
-    t.skip("Seed a robot before testing the ingestion gate.");
-    return;
-  }
+  const id = randomUUID();
+  const robot = await prisma.robot.create({ data: { id, code: "gate-" + id, name: "Synthetic telemetry gate" }, select: { id: true } });
+  t.after(() => prisma.robot.delete({ where: { id } }));
   let release;
   let ready;
   const releaseGate = new Promise(resolve => { release = resolve; });

@@ -97,6 +97,36 @@ class FunctionTests(unittest.TestCase):
         b = CommandPacket.unpack(ctrl.next_cmd_bytes())
         self.assertEqual(b.sequence, a.sequence + 1)
 
+    def test_speed_limit_uses_the_same_raw_input_for_successive_packets(self):
+        ctrl = ControllerFunctions()
+        ctrl.set_enable(True)
+        ctrl.set_forward(80)
+        ctrl.set_lateral(-40)
+        ctrl.set_yaw(30)
+        ctrl.set_height(-20)
+        ctrl.set_speed_limit(50)
+
+        def axes():
+            packet = CommandPacket.unpack(ctrl.next_cmd_bytes())
+            return packet.forward, packet.lateral, packet.yaw, packet.height
+
+        self.assertEqual(axes(), (40, -20, 15, -20))
+        self.assertEqual(axes(), (40, -20, 15, -20))
+        ctrl.set_speed_limit(0)
+        self.assertEqual(axes(), (0, 0, 0, -20))
+        self.assertEqual(ctrl.ui_snapshot()["direction"], "IDLE")
+        ctrl.set_speed_limit(100)
+        self.assertEqual(axes(), (80, -40, 30, -20))
+
+    def test_disabled_packets_do_not_lose_input_needed_for_neutral_rearm(self):
+        ctrl = ControllerFunctions()
+        ctrl.set_forward(80)
+        packet = CommandPacket.unpack(ctrl.next_cmd_bytes())
+        self.assertEqual(packet.forward, 0)
+        ctrl.set_enable(True)
+        self.assertFalse(ctrl.status.enabled)
+        self.assertEqual(ctrl.status.rejected_reason, "neutral_rearm_required")
+
 
 if __name__ == "__main__":
     unittest.main()

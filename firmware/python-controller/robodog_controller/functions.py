@@ -215,7 +215,7 @@ class ControllerFunctions:
             self._aux_edge_sent = False
 
     def scaled_axes(self) -> MotionAxes:
-        """Apply speed_limit to planar motion; height/yaw keep signed range."""
+        """Apply the speed limit to forward, lateral, and yaw. Preserve height."""
         axes = self.status.last_axes.clamped()
         if not self.status.enabled:
             return MotionAxes(height=axes.height)
@@ -234,7 +234,6 @@ class ControllerFunctions:
         if aux:
             self.clear_aux_latch()
         axes = self.scaled_axes()
-        self.status.last_axes = axes
         return build_cmd(
             version=self.config.protocol_version,
             session=self.config.session_id,
@@ -282,7 +281,7 @@ class ControllerFunctions:
 
     def ui_snapshot(self) -> dict:
         """OLED main-page fields from the PDF."""
-        a = self.status.last_axes
+        a = self.scaled_axes()
         direction = "IDLE"
         if self.status.enabled:
             if abs(a.forward) >= abs(a.lateral) and abs(a.forward) >= abs(a.yaw):

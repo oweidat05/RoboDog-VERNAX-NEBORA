@@ -1,0 +1,56 @@
+name: Software tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  software:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      DATABASE_URL: postgresql://unused:unused@127.0.0.1:1/unused
+      NODE_ENV: test
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Install PostgreSQL tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-16
+      - name: Install backend dependencies and generate Prisma client
+        working-directory: Aegiron/backend
+        run: |
+          npm ci
+          node node_modules/prisma/build/index.js generate --config prisma7.config.ts
+      - name: Backend and frontend tests
+        working-directory: Aegiron/backend
+        run: |
+          npm test
+          npm run test:frontend
+      - name: Owned PostgreSQL integration tests
+        working-directory: Aegiron/backend
+        env:
+          AEGIRON_TEST_PG_BIN: /usr/lib/postgresql/16/bin
+        run: npm run test:postgres
+      - name: Controller Python tests
+        working-directory: firmware/python-controller
+        run: python -B -m unittest discover -s tests -v
+      - name: AI sender Python tests
+        working-directory: Aegiron/integrations/ai
+        run: python -B -m unittest discover -s tests -v
+      - name: SLAM sender Python tests
+        working-directory: Aegiron/integrations/slam
+        run: python -B -m unittest discover -s tests -v

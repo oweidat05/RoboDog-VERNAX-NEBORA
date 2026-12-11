@@ -1,3 +1,4 @@
+import "./require-owned-postgres.js";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
@@ -8,12 +9,19 @@ import pg from "pg";
 import { prisma } from "../../src/config/database.js";
 import { createLocalHealthMonitor } from "../../src/services/local-health-monitor.js";
 
+function createGlobalFixtures(transaction) {
+  return transaction.subsystem.createManyAndReturn({
+    data: [
+      { code: "backend-server", name: "Backend Server", description: "Synthetic backend probe", isCritical: true },
+      { code: "database", name: "Database", description: "Synthetic database probe", isCritical: true },
+    ],
+    select: { id: true, code: true, robotId: true, isActive: true },
+  });
+}
+
 test("PostgreSQL: actual local probes persist only the two global rows and snapshot-service transitions roll back", {
   timeout: 30_000,
 }, async (t) => {
-  const target = new URL(process.env.DATABASE_URL);
-  assert.ok(["localhost", "127.0.0.1", "[::1]"].includes(target.hostname)
-    && target.pathname === "/aegiron_dev", "This rollback-only integration fixture requires the local aegiron_dev database.");
   const robotId = randomUUID(), deviceId = randomUUID(), suffix = randomUUID();
   const rollback = new Error("Intentional local monitor fixture rollback");
   const runTransaction = prisma.$transaction.bind(prisma);
@@ -28,9 +36,8 @@ test("PostgreSQL: actual local probes persist only the two global rows and snaps
           name: "Local monitor rollback fixture", createdAt: new Date("1970-01-01T00:00:00Z") } });
         await tx.subsystem.create({ data: { id: deviceId, code: `device-${suffix}`, robotId,
           name: "Unmanaged fixture device", description: "Must receive no local monitor evidence" } });
-        const globals = await tx.subsystem.findMany({ where: { code: { in: ["backend-server", "database"] } },
-          select: { id: true, code: true, robotId: true, isActive: true } });
-        assert.equal(globals.length, 2, "The existing global rows must be seeded before running this test.");
+        const globals = await createGlobalFixtures(tx);
+        assert.equal(globals.length, 2);
         assert.ok(globals.every((row) => row.robotId === null && row.isActive));
         const globalIds = globals.map((row) => row.id);
         const unrelatedFilter = { subsystemId: { notIn: globalIds } };
@@ -164,9 +171,6 @@ test("PostgreSQL: a held snapshot advisory lock is cancelled by SQL timeout and 
 }, async () => {
   const { createLocalHealthDatabase } = await import("../../src/config/local-health-database.js");
   const { createRobotSystemStatusSnapshot } = await import("../../src/services/system-status.service.js");
-  const target = new URL(process.env.DATABASE_URL);
-  assert.ok(["localhost", "127.0.0.1", "[::1]"].includes(target.hostname)
-    && target.pathname === "/aegiron_dev", "The held-lock fixture requires the local aegiron_dev database.");
   // The driver deadline is deliberately longer than the writer's SQL deadline.
   const scoped = createLocalHealthDatabase(process.env.DATABASE_URL, 2000);
   const holder = new pg.Client({ connectionString: process.env.DATABASE_URL,
@@ -191,8 +195,7 @@ test("PostgreSQL: a held snapshot advisory lock is cancelled by SQL timeout and 
       await scoped.prisma.$transaction(async (tx) => {
         await tx.robot.create({ data: { id: robotId, code: `locked-${suffix}`,
           name: "Held-lock rollback fixture", createdAt: new Date("1970-01-01T00:00:00Z") } });
-        const globals = await tx.subsystem.findMany({ where: { code: { in: ["backend-server", "database"] } },
-          select: { id: true, robotId: true, isActive: true } });
+        const globals = await createGlobalFixtures(tx);
         assert.equal(globals.length, 2);
         assert.ok(globals.every((row) => row.robotId === null && row.isActive));
         const globalIds = globals.map((row) => row.id);
@@ -277,15 +280,12 @@ test("PostgreSQL: a read deadline closes the owned connection and the next real 
 }, async () => {
   const { createLocalHealthDatabase } = await import("../../src/config/local-health-database.js");
   const target = new URL(process.env.DATABASE_URL);
-  assert.ok(["localhost", "127.0.0.1", "[::1]"].includes(target.hostname)
-    && target.pathname === "/aegiron_dev", "The read-deadline fixture only forwards to local aegiron_dev.");
   const links = new Set(), accepted = [];
   let withholdReplies = false, scoped;
   // Bytes are forwarded only between this owned loopback listener and the same
   // configured local PostgreSQL server; no payloads or credentials are logged.
   const proxy = createTcpServer((downstream) => {
-    const upstream = connectTcp({ host: target.hostname.replace(/^\[|\]$/g, ""),
-      port: Number(target.port || 5432) });
+    const upstream = connectTcp({ host: target.hostname, port: Number(target.port) });
     const link = { downstream, upstream };
     links.add(link);
     accepted.push(link);

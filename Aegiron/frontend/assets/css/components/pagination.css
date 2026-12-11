@@ -54,7 +54,7 @@
     cursor: pointer;
 }
 
-.pagination-button:hover:not(:disabled) {
+.pagination-button:hover:not(:disabled):not([aria-disabled="true"]) {
     border-color:
         rgba(49, 161, 236, 0.48);
 
@@ -81,7 +81,8 @@
     line-height: 1;
 }
 
-.pagination-button:disabled {
+.pagination-button:disabled,
+.pagination-button[aria-disabled="true"] {
     opacity: 0.35;
     cursor: not-allowed;
 }

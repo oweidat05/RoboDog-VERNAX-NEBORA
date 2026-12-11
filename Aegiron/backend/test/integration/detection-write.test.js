@@ -1,3 +1,4 @@
+import "./require-owned-postgres.js";
 import assert from "node:assert/strict";
 import { test, after } from "node:test";
 import { randomUUID } from "node:crypto";

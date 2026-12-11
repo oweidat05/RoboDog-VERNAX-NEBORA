@@ -62,6 +62,29 @@ test("login ignores a repeated submission while one request is pending", async (
   assert.equal(h.button.disabled, false);
 });
 
+test("login announces errors through an already present region and represents the message as text", async () => {
+  const html = readFileSync(join(__dirname, "../index.html"), "utf8");
+  const region = html.match(/<[^>]+\bid="login-error-message"[^>]*>/)?.[0] ?? "";
+  assert.match(region, /\brole="alert"/);
+  assert.match(region, /\baria-atomic="true"/);
+  assert.doesNotMatch(region, /\bhidden\b|display:\s*none/);
+
+  let attempt = 0;
+  const h = fixture("pages/login.js", async () => {
+    if (++attempt === 1) return response(401, { error: { message: "<b>Invalid credentials</b>" } });
+    throw new TypeError("Network unavailable");
+  });
+  const submit = h.elements.get("operator-login-form").submit;
+  const banner = h.elements.get("login-error-message");
+  await submit({ preventDefault() {} });
+  assert.equal(banner.textContent, "<b>Invalid credentials</b>");
+  assert.equal(banner.innerHTML, "");
+  assert.equal(banner.style.display, undefined);
+  await submit({ preventDefault() {} });
+  assert.match(banner.textContent, /Sign-in could not be confirmed/);
+  assert.equal(h.button.disabled, false);
+});
+
 test("a login timeout restores the button and a later explicit attempt can succeed", async () => {
   let request = 0;
   const h = fixture("pages/login.js", () => ++request === 1 ? new Promise(() => {}) : Promise.resolve(response(200, { user: { mustChangePassword: false } })));

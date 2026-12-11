@@ -55,8 +55,11 @@ redirects are rejected. Camera-side authentication is not implemented here.
 - After 12 seconds without a decoded frame, the player clears the old image,
   resolution, timestamp and capture availability, then reconnects. Retry delays
   grow from 1 second to at most 15 seconds. A good frame resets that delay.
-- Backend fetch/read idle timeout is 15 seconds. A slow viewer waiting for drain
-  beyond 5 seconds is disconnected. The upstream closes when no viewers remain.
+- Backend fetch/read idle timeout is 15 seconds. Each slow viewer can queue up
+  to 1 MiB of later stream bytes while the relay keeps sending to other viewers.
+  When that connection drains, the relay sends the queued bytes in order.
+  Exceeding the byte limit or waiting 5 seconds for drain closes that viewer's
+  connection. The upstream closes when no viewers remain.
 - A viewer connection ends after 60 seconds so the next request runs the existing
   authorization checks again. This can cause a brief reconnect gap; an already
   open connection does not immediately detect every session/permission change.
@@ -81,6 +84,8 @@ npm run test:frontend
 Backend tests use a real local HTTP multipart source and simulated database
 lookups. They verify source configuration, camera ownership, one upstream for
 multiple viewers, disconnect cleanup, wrong content type and idle timeout.
+In-memory stream tests also verify independent viewer progress, ordered
+delivery after drain, queue limits and reconnection after the source closes.
 Frontend tests use mocked image decoding/DOM and verify split multipart frames,
 frames without Content-Length, size/type rejection, playback freshness, retries,
 camera switching, manual stop and authentication failure. They are not a real

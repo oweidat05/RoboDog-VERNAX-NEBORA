@@ -5,23 +5,14 @@ const passwordToggleIcon = document.querySelector(".password-toggle-icon");
 const loginForm = document.getElementById("operator-login-form");
 const loginButton = loginForm.querySelector(".login-button");
 
-let errorBanner = document.getElementById("login-error-message");
-if (!errorBanner) {
-  errorBanner = document.createElement("div");
-  errorBanner.id = "login-error-message";
-  errorBanner.style.cssText =
-    "display: none; color: #ff6b6b; background: rgba(255, 107, 107, 0.12); border: 1px solid rgba(255, 107, 107, 0.3); border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; font-size: 13px; text-align: center; font-weight: 500;";
-  loginForm.insertBefore(errorBanner, loginButton);
-}
+const errorBanner = document.getElementById("login-error-message");
 
 function showError(message) {
   errorBanner.textContent = message;
-  errorBanner.style.display = "block";
 }
 
 function clearError() {
   errorBanner.textContent = "";
-  errorBanner.style.display = "none";
 }
 
 function togglePasswordVisibility() {

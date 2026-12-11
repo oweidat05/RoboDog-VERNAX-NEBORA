@@ -97,8 +97,19 @@ export async function getLatestRobotSlamMap(robotId) {
   validateRobotId(robotId);
   const robot = await prisma.robot.findUnique({ where: { id: robotId }, select: { id: true } });
   if (!robot) throw requestError("Robot not found.", 404);
-  const snapshot = await prisma.slamMapSnapshot.findFirst({ where: { robotId },
-    orderBy: [{ observedAt: "desc" }, { receivedAt: "desc" }, { id: "desc" }] });
+  // Rank maps by the same receipt-capped observation time used for freshness.
+  const [snapshot] = await prisma.$queryRaw(Prisma.sql`
+    SELECT "id", "robot_id" AS "robotId", "message_id" AS "messageId",
+      "observed_at" AS "observedAt", "received_at" AS "receivedAt",
+      "frame_id" AS "frameId", "width", "height", "resolution_m" AS "resolutionM",
+      "origin_x_m" AS "originXM", "origin_y_m" AS "originYM", "origin_yaw_rad" AS "originYawRad",
+      "cells_bytes" AS "cellsBytes", "robot_x_m" AS "robotXM", "robot_y_m" AS "robotYM",
+      "robot_yaw_rad" AS "robotYawRad"
+    FROM "slam_map_snapshots"
+    WHERE "robot_id" = ${robotId}::uuid
+    ORDER BY LEAST("observed_at", "received_at") DESC, "received_at" DESC, "id" DESC
+    LIMIT 1
+  `);
   const evaluatedAt = new Date();
   return { map: snapshot ? formatSlamMapSnapshot(snapshot, evaluatedAt) : null,
     freshness: { evaluatedAt: evaluatedAt.toISOString(), staleAfterMs: SLAM_MAP_STALE_AFTER_MS } };

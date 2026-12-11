@@ -1,3 +1,4 @@
+import { testPostgres } from "./require-owned-postgres.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { randomUUID } from "node:crypto";
@@ -8,19 +9,13 @@ import { createRobotTelemetrySample } from "../../src/services/telemetry.service
 import { createRobotDetection } from "../../src/services/detection.service.js";
 import { startRobotAlertReview, updateRobotAlertReview } from "../../src/services/alert-review.service.js";
 
-// Explicit opt-in and server identity are required before any synthetic write.
+// The shared guard verifies the owned PostgreSQL target before this test runs.
 // This file does not proxy $transaction: the actual services commit or roll back.
 test("Native PostgreSQL: independent service transaction boundaries", {
-  skip: process.env.AEGIRON_NATIVE_TRANSACTION_TESTS !== "1", timeout: 90_000,
+  timeout: 90_000,
 }, async (t) => {
-  const url = new URL(process.env.TEST_DATABASE_URL);
-  assert.equal(process.env.DATABASE_URL, process.env.TEST_DATABASE_URL);
-  assert.equal(url.hostname, "127.0.0.1");
-  const expectedPort = Number(process.env.AEGIRON_PHASE6_PORT);
-  assert.ok(expectedPort >= 10000 && expectedPort <= 65535 && expectedPort !== 5432);
-  assert.equal(Number(url.port), expectedPort);
-  assert.match(url.pathname, /^\/p5_[a-f0-9]{32}$/);
-  assert.equal(url.username, "p5_native");
+  const url = new URL(testPostgres.connectionString);
+  const expectedPort = testPostgres.port;
   const observer = new Client({ connectionString: url.href, application_name: "phase6-observer" });
   const blocker = new Client({ connectionString: url.href, application_name: "phase6-blocker" });
   const suffix = randomUUID();
@@ -46,8 +41,8 @@ test("Native PostgreSQL: independent service transaction boundaries", {
     const row = (await client.query("SELECT pg_backend_pid() AS pid,current_user AS role,current_database() AS db,inet_server_port() AS port,host(inet_server_addr()) AS host,current_setting('cluster_name') AS cluster,system_identifier::text AS system FROM pg_control_system()")).rows[0];
     assert.equal(row.db, url.pathname.slice(1)); assert.equal(row.role, url.username);
     assert.equal(row.port, expectedPort); assert.equal(row.host, "127.0.0.1");
-    assert.equal(row.system, process.env.AEGIRON_PHASE6_SYSTEM_IDENTIFIER);
-    assert.equal(row.cluster, process.env.AEGIRON_PHASE6_CLUSTER_NAME);
+    assert.equal(row.system, testPostgres.systemIdentifier);
+    assert.equal(row.cluster, testPostgres.clusterName);
     return row.pid;
   }
   async function hold(table, id) {
@@ -87,8 +82,8 @@ test("Native PostgreSQL: independent service transaction boundaries", {
     const [serviceIdentity] = await prisma.$queryRawUnsafe("SELECT pg_backend_pid() AS pid,current_user AS role,current_database() AS db,inet_server_port() AS port,host(inet_server_addr()) AS host,current_setting('cluster_name') AS cluster,system_identifier::text AS system FROM pg_control_system()");
     assert.equal(serviceIdentity.db, url.pathname.slice(1)); assert.equal(serviceIdentity.role, url.username);
     assert.equal(serviceIdentity.port, expectedPort); assert.equal(serviceIdentity.host, "127.0.0.1");
-    assert.equal(serviceIdentity.system, process.env.AEGIRON_PHASE6_SYSTEM_IDENTIFIER);
-    assert.equal(serviceIdentity.cluster, process.env.AEGIRON_PHASE6_CLUSTER_NAME);
+    assert.equal(serviceIdentity.system, testPostgres.systemIdentifier);
+    assert.equal(serviceIdentity.cluster, testPostgres.clusterName);
     assert.notEqual(serviceIdentity.pid, observerPid); assert.notEqual(serviceIdentity.pid, blockerPid);
     evidence.connectionPids.push(serviceIdentity.pid);
     connectionIdentityVerified = true;

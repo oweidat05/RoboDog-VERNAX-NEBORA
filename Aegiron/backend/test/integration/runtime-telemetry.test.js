@@ -1,3 +1,4 @@
+import "./require-owned-postgres.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
@@ -93,7 +94,7 @@ print(json.dumps({"first": asdict(first), "retry": asdict(retry),
     "conflictStatus": conflict_status, "preparedUnchanged": prepared.to_json() == original}))
 `;
 
-test("Python runtime telemetry: HTTP stores frame metrics once, preserves ESP readings and rolls back fixtures",
+test("Runtime telemetry: HTTP stores standalone readings, deduplicates AI retries and rolls back fixtures",
   { timeout: 60_000 }, async (t) => {
     const python = process.env.AEGIRON_TEST_PYTHON || (process.platform === "win32" ? bundledPython : null);
     if (!python || !existsSync(python)) {
@@ -203,6 +204,71 @@ test("Python runtime telemetry: HTTP stores frame metrics once, preserves ESP re
           assert.equal(raw.samples[1].ai.objectsDetected, null);
           assert.equal(await tx.detection.count({ where: { cameraId } }), 0);
           assert.equal(await tx.alert.count({ where: { detections: { some: { cameraId } } } }), 0);
+
+          async function postSample(source, label, data) {
+            const headers = {
+              Authorization: fixtureAuthorization,
+              "Content-Type": "application/json",
+            };
+            if (source === "esp32") {
+              headers["X-Device-Token"] = deviceToken;
+            }
+            return fetch(`${origin}/api/robots/${robotId}/telemetry/samples`, {
+              method: "POST",
+              headers,
+              body: JSON.stringify({
+                source,
+                messageId: `${label}-${suffix}`,
+                observedAt,
+                data,
+              }),
+              signal: AbortSignal.timeout(5000),
+            });
+          }
+
+          const modeResponse = await postSample("esp32", "mode-only", {
+            robotState: { currentMode: "standing" },
+          });
+          assert.equal(modeResponse.status, 201, "Mode-only telemetry must be stored");
+          const { telemetry: mode } = await modeResponse.json();
+          storedIds.push(mode.id);
+          assert.deepEqual(mode.robotState, { currentMode: "standing", temperatureC: null });
+          assert.equal(mode.robotBattery.percentage, null);
+
+          const temperatureResponse = await postSample("esp32", "temperature-only", {
+            robotState: { temperatureC: 0 },
+          });
+          assert.equal(temperatureResponse.status, 201, "Temperature-only telemetry must be stored");
+          const { telemetry: temperature } = await temperatureResponse.json();
+          storedIds.push(temperature.id);
+          assert.deepEqual(temperature.robotState, { currentMode: null, temperatureC: 0 });
+
+          const frameMetrics = {
+            inferenceEngine: "Runtime fixture",
+            processingTimeMs: 12.5,
+            objectsDetected: 0,
+          };
+          const frameResponse = await postSample("ai-worker", "frame-only", { ai: frameMetrics });
+          assert.equal(frameResponse.status, 201, "Frame-only telemetry must be stored");
+          const { telemetry: frame } = await frameResponse.json();
+          storedIds.push(frame.id);
+          assert.deepEqual(frame.ai, { inferenceLoadPercentage: null, ...frameMetrics });
+
+          const frameRetry = await postSample("ai-worker", "frame-only", { ai: frameMetrics });
+          assert.equal(frameRetry.status, 200);
+          assert.equal((await frameRetry.json()).telemetry.id, frame.id);
+          const frameConflict = await postSample("ai-worker", "frame-only", {
+            ai: { ...frameMetrics, objectsDetected: 1 },
+          });
+          assert.equal(frameConflict.status, 409);
+          const emptyResponse = await postSample("esp32", "empty", {});
+          assert.equal(emptyResponse.status, 400);
+          const incompleteFrame = await postSample("ai-worker", "incomplete-frame", {
+            ai: { objectsDetected: 0 },
+          });
+          assert.equal(incompleteFrame.status, 400);
+          assert.equal(await tx.telemetrySample.count({ where: { robotId } }), 5);
+
           confirmed = true;
           await closeServer(server);
           throw rollback;
