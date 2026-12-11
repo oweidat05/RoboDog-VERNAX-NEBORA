@@ -56,10 +56,15 @@ test("Native PostgreSQL: independent service transaction boundaries", {
     const deadline = Date.now() + 4000;
     for (;;) {
       const rows = (await observer.query("WITH RECURSIVE waiting AS (SELECT pid,wait_event_type,wait_event FROM pg_stat_activity WHERE datname=current_database() AND usename=current_user AND $1::integer=ANY(pg_blocking_pids(pid)) UNION SELECT a.pid,a.wait_event_type,a.wait_event FROM pg_stat_activity a JOIN waiting w ON w.pid=ANY(pg_blocking_pids(a.pid)) WHERE a.datname=current_database() AND a.usename=current_user) SELECT DISTINCT * FROM waiting", [blockerPid])).rows;
-      if (rows.length >= count) {
-        assert.equal(new Set(rows.map((r) => r.pid)).size, rows.length);
-        assert.ok(rows.every((r) => r.pid !== blockerPid && r.wait_event_type === "Lock"));
-        evidence.lockBarriers.push({ blockerPid, waiters: rows }); return rows;
+      // Activity and blocker observations can catch different moments of a wait.
+      // Accept only distinct connections observed waiting on locks in this poll.
+      const waiters = new Map(rows
+        .filter((row) => row.pid !== blockerPid && row.wait_event_type === "Lock")
+        .map((row) => [row.pid, row]));
+      if (waiters.size >= count) {
+        const confirmed = [...waiters.values()];
+        evidence.lockBarriers.push({ blockerPid, waiters: confirmed });
+        return confirmed;
       }
       assert.ok(Date.now() < deadline, "Actual independent PostgreSQL lock wait must be observed");
       await nextTurn();

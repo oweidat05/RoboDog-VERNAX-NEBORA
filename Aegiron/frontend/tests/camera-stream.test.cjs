@@ -20,6 +20,13 @@ function setup() {
   for (const key of ['[data-camera-stream]', '.camera-feed-stage', '.camera-feed-empty',
     '.camera-live-label', '[data-camera-meta="resolution"]', '[data-camera-meta="frame-rate"]',
     '[data-camera-frame-time]', '[data-camera-capture]']) nodes.set(key, element());
+  const statusUpdates = [];
+  const status = element();
+  Object.defineProperty(status, 'textContent', {
+    get: () => statusUpdates.at(-1) || '',
+    set: (text) => statusUpdates.push(text),
+  });
+  nodes.set('[data-camera-stream-status]', status);
   const panel = { dataset: {}, querySelector: (key) => nodes.get(key) };
   const toggle = element(), toggleLabel = element();
   const requests = [], timers = new Map(), revoked = [], probes = [];
@@ -41,7 +48,7 @@ function setup() {
     TextEncoder, TextDecoder, Uint8Array, Blob, URL: {
       createObjectURL: () => `blob:${++blobId}`, revokeObjectURL: (url) => revoked.push(url),
     }, Date });
-  return { window, nodes, panel, toggle, requests, timers, revoked, probes,
+  return { window, nodes, panel, toggle, requests, timers, revoked, probes, statusUpdates,
     player: window.aegironCameraStream.create(panel),
     parser: window.aegironCameraStream.createParser,
     fire(ms) { const entry = [...timers].find(([, t]) => t.ms === ms);
@@ -98,6 +105,25 @@ test('stream becomes live only after JPEG decoding and clears old images on a fr
   h.cleanup(); await flush();
 });
 
+test('camera status announces live once and reports a later interruption', async () => {
+  const h = setup();
+  try {
+    h.player.select('robot', 'camera');
+    const stream = respondWithStream(h.requests[0]);
+    await flush();
+    for (let frame = 0; frame < 2; frame++) {
+      stream.enqueue(part()); await flush();
+      h.probes[frame].onload(); await flush();
+    }
+    assert.deepEqual(h.statusUpdates, ['No camera selected', 'Connecting to camera…', 'Camera stream is live.']);
+    h.fire(12000); await flush();
+    assert.equal(h.statusUpdates.at(-1), 'Camera disconnected. Reconnecting…');
+  } finally {
+    h.cleanup();
+    await flush();
+  }
+});
+
 test('camera switching discards old replies and manual stop survives metadata reload', async () => {
   const h = setup(); h.player.select('robot', 'one'); h.player.select('robot', 'two');
   assert.equal(h.requests[0].options.signal.aborted, true);
@@ -138,6 +164,7 @@ test('both camera pages load the shared player before metadata wiring and hide u
     assert.ok(html.indexOf('components/camera-stream.js') < html.indexOf('components/camera-feed.js'));
     assert.match(html, /<img[^>]*data-camera-stream[^>]*hidden/);
     assert.match(html, /data-camera-frame-time/);
+    assert.match(html, /class="visually-hidden"\s+data-camera-stream-status\s+role="status"\s+aria-atomic="true"/);
     assert.match(html, /class="[^"]*camera-live-label[^"]*">NO LIVE FEED/);
     assert.doesNotMatch(html, />\s*LIVE\s*</);
     assert.doesNotMatch(html, /data-camera-meta="resolution">1080p/);

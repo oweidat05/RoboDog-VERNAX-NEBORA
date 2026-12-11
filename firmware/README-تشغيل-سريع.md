@@ -76,7 +76,7 @@ import main
 main.start()
 ```
 
-على الكنترولر اكتب `F` ثم Enter. على الروبوت: `recv F counter=0`.
+على الكنترولر اكتب `S` ثم Enter، وبعدها `F` ثم Enter. على الروبوت: `recv F counter=1` عند البدء من العداد صفر.
 
 ---
 

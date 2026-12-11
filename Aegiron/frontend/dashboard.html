@@ -235,10 +235,11 @@
               <div
                 class="camera-feed-empty"
                 id="camera-feed-status"
-                role="status"
+                aria-hidden="true"
               >
                 Waiting for camera stream
               </div>
+              <span class="visually-hidden" data-camera-stream-status role="status" aria-atomic="true"></span>
             </div>
             <footer class="camera-feed-footer">
               <div class="camera-feed-meta">

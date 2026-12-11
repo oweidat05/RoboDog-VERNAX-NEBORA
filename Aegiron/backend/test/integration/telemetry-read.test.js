@@ -47,6 +47,19 @@ async function queryFixture(records, query) {
 
 after(() => prisma.$disconnect());
 
+test("PostgreSQL deployment creates a valid index for the latest telemetry order", async () => {
+  const [index] = await prisma.$queryRaw`
+    SELECT indisready AS ready, indisvalid AS valid, pg_get_indexdef(indexrelid) AS definition
+    FROM pg_index
+    WHERE indrelid = 'public.telemetry_samples'::regclass
+      AND indexrelid = to_regclass('public.telemetry_samples_robot_latest_idx')
+  `;
+  assert.ok(index, "expected the latest telemetry migration to create its index");
+  assert.equal(index.ready, true);
+  assert.equal(index.valid, true);
+  assert.match(index.definition, /\(robot_id,\s*\(?least\(observed_at,\s*received_at\)\)? DESC,\s*received_at DESC,\s*id DESC\)$/i);
+});
+
 test("PostgreSQL: partial packets retain their own measurements and timestamps", async () => {
   const records = [
     record(1, 1, { robot_battery_pct: 80, robot_battery_voltage_v: 12.5 }),

@@ -64,6 +64,7 @@
     if (!media) return null;
     const stage = panel.querySelector(".camera-feed-stage");
     const message = panel.querySelector(".camera-feed-empty");
+    const announcement = panel.querySelector("[data-camera-stream-status]");
     const label = panel.querySelector(".camera-live-label");
     const resolution = panel.querySelector('[data-camera-meta="resolution"]');
     const fps = panel.querySelector('[data-camera-meta="frame-rate"]');
@@ -78,6 +79,8 @@
       stage.dataset.streamState = value;
       panel.dataset.streamState = value;
       message.textContent = text;
+      const statusText = value === "active" ? "Camera stream is live." : text;
+      if (announcement && announcement.textContent !== statusText) announcement.textContent = statusText;
       if (label) label.textContent = value === "active" ? "LIVE" : value === "waiting" ? "CONNECTING" : "NO LIVE FEED";
       if (capture) capture.disabled = value !== "active";
       if (toggle) {
@@ -123,7 +126,7 @@
           const now = new Date(); timestamp.dateTime = now.toISOString();
           timestamp.textContent = now.toLocaleTimeString();
         }
-        state("active", "");
+        if (stage.dataset.streamState !== "active") state("active", "");
         return true;
       } catch (error) { URL.revokeObjectURL(url); throw error; }
     }
@@ -192,14 +195,13 @@
       if (key === selected?.key || (!key && !selected)) return;
       cancel(); selected = key ? { key, robotId, cameraId } : null; failures = 0;
       enabled = !userStopped;
-      state(selected && enabled ? "waiting" : "stopped", !selected ? "No camera selected"
-        : enabled ? "Waiting for camera stream" : "Stream stopped");
       if (selected && enabled) void connect();
+      else state("stopped", selected ? "Stream stopped" : "No camera selected");
     }
     toggle?.addEventListener("click", () => {
       enabled = !enabled; userStopped = !enabled; cancel();
-      state("stopped", enabled ? "Waiting for camera stream" : "Stream stopped");
       if (enabled) void connect();
+      else state("stopped", "Stream stopped");
     });
     global.addEventListener("pagehide", () => { cancel(); state("stopped", "Stream stopped"); });
     global.addEventListener("pageshow", (event) => { if (event.persisted && enabled) void connect(); });
