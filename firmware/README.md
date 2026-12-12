@@ -25,6 +25,9 @@
 
 ## Docs
 
+- [Build verification — lab targets, pinned toolchains and no-flash checks](./BUILD-VERIFICATION.md)
+- [Arduino test sender — local input timeout and host tests](./arduino-controller/README.md)
+
 - تعلّم عميق من الصفر (بالعربي): [`شرح-للمبتدئين-الكنترولر-والتشفير.md`](./شرح-للمبتدئين-الكنترولر-والتشفير.md)
 - تشغيل عملي مع ليش كل خطوة: [`كيف-تشغّل-الكنترولر-MicroPython.md`](./كيف-تشغّل-الكنترولر-MicroPython.md)
 - اختصار أوامر: [`README-تشغيل-سريع.md`](./README-تشغيل-سريع.md)

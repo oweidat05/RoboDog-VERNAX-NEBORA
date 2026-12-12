@@ -48,6 +48,11 @@ jobs:
       - name: Controller Python tests
         working-directory: firmware/python-controller
         run: python -B -m unittest discover -s tests -v
+      - name: Arduino local input state tests
+        shell: bash
+        run: |
+          g++ -std=c++11 -Wall -Wextra -Werror -O2 firmware/arduino-controller/tests/operator_intent_test.cpp -o "$RUNNER_TEMP/aegiron-operator-intent-test"
+          "$RUNNER_TEMP/aegiron-operator-intent-test"
       - name: AI sender Python tests
         working-directory: Aegiron/integrations/ai
         run: python -B -m unittest discover -s tests -v

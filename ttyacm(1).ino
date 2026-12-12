@@ -6,6 +6,7 @@
 //
 // This controller sends the current command every 50 milliseconds.
 // 50 milliseconds = 0.05 seconds = 20 packets per second.
+// Keep operator_intent.h beside this sketch when compiling a copy.
 //
 // Do not upload this test code to the final antenna board yet.
 // ============================================================
@@ -16,6 +17,7 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/queue.h>
 #include <atomic>
+#include "operator_intent.h"
 
 // MAC address of the robot-side ESP32-CAM.
 uint8_t robotMacAddress[] = {0x78, 0x42, 0x1C, 0x6C, 0xCC, 0xDC};
@@ -199,7 +201,7 @@ uint32_t handshakeStartTime = 0;
 const uint32_t replyTimeoutMs = 1000; // 1 second without new Robot ACKs.
 bool hasRobotAck = false;
 bool sendingPaused = false;
-char currentCommand = 'S';
+OperatorIntent operatorIntent;
 
 void sendHandshake();
 void beginNewSession();
@@ -214,7 +216,7 @@ void sendHandshake() {
   lastRetryTime = millis();
 }
 void beginNewSession() {
-  currentCommand = 'S'; // Never carry an old movement into a new connection.
+  operatorIntent.reset(); // Never carry an old movement into a new connection.
   hasRobotAck = false;
   connectionStep = WAIT_CHALLENGE;
   makeRandomId(requestId);
@@ -222,6 +224,11 @@ void beginNewSession() {
   handshakeStartTime = millis();
   Serial.println("[SESSION] Connecting. Movement commands are locked.");
   sendHandshake();
+}
+bool expireOperatorIntent() {
+  if (!operatorIntent.expire(millis())) return false;
+  Serial.println("[SAFE] Local input expired. Enter S before a new movement.");
+  return true;
 }
 void sendCurrentCommand() {
   if (sendingPaused || connectionStep != CONNECTED) return;
@@ -232,7 +239,8 @@ void sendCurrentCommand() {
   }
   ControlPacket packet = makePacket(CONTROL, requestId, sessionId);
   packet.counter = ++messageCounter;
-  packet.command = currentCommand;
+  expireOperatorIntent();
+  packet.command = operatorIntent.command();
   sendPacket(packet);
   lastSendTime = millis();
 }
@@ -257,7 +265,7 @@ void processPacket(const ReceivedPacket &received) {
     lastAckCounter = 0;
     hasRobotAck = false;
     lastAckTime = millis();
-    currentCommand = 'S';
+    operatorIntent.reset();
     Serial.println("[SESSION] Session ready. Sending Stop and waiting for its ACK.");
     sendCurrentCommand();
     return;
@@ -269,7 +277,7 @@ void processPacket(const ReceivedPacket &received) {
     if (!hasRobotAck && packet.command != 'S') { rejectedCommandCount++; return; }
     lastAckCounter = packet.counter;
     lastAckTime = received.receivedAt;
-    if (!hasRobotAck) Serial.println("[SESSION] Robot confirmed Stop. F B L R S are ready.");
+    if (!hasRobotAck) Serial.println("[SESSION] Robot confirmed Stop. Enter S before a movement command.");
     hasRobotAck = true;
     return;
   }
@@ -281,7 +289,7 @@ void readCommand() {
   const char typedCommand = Serial.read();
   if (typedCommand == 'P') {
     sendingPaused = !sendingPaused;
-    currentCommand = 'S';
+    operatorIntent.reset();
     if (sendingPaused) {
       hasRobotAck = false;
       Serial.println("[TEST] PAUSED. No packets sent. Robot timeout is 300 ms (0.3 seconds).");
@@ -294,9 +302,12 @@ void readCommand() {
     else if (connectionStep != CONNECTED || !hasRobotAck)
       Serial.println("[SAFE] Wait for the Robot to confirm Stop first.");
     else {
-      currentCommand = typedCommand;
-      Serial.print("[INPUT] Current command is now: ");
-      Serial.println(currentCommand);
+      if (operatorIntent.accept(typedCommand, millis())) {
+        Serial.print("[INPUT] Current command is now: ");
+        Serial.println(operatorIntent.command());
+      } else {
+        Serial.println("[SAFE] Enter S before a movement command.");
+      }
       sendCurrentCommand();
     }
   }
@@ -308,6 +319,7 @@ void setup() {
   if (!radioReady) { Serial.println("[START ERROR] Radio setup failed. Check settings."); return; }
   Serial.println("F=Forward B=Backward L=Left R=Right S=Stop P=Pause/resume");
   Serial.println("Control interval: 50 ms (0.05 seconds). Test keys are still in use.");
+  Serial.println("Local motion input expires after 300 ms without a new movement input.");
   beginNewSession();
 }
 void loop() {
@@ -320,6 +332,7 @@ void loop() {
        xQueueReceive(receiveQueue, &received, 0) == pdTRUE; ++i) {
     if (!sendingPaused) processPacket(received);
   }
+  if (expireOperatorIntent()) sendCurrentCommand();
   readCommand();
   const uint32_t currentTime = millis();
   if (!sendingPaused) {
@@ -331,7 +344,7 @@ void loop() {
   if (uint32_t(currentTime - lastStatusTime) >= showStatusEveryMs) {
     Serial.printf("[STATUS] Radio=%s | Command=%c | RobotAck=%u | Delivered=%u | Failed=%u | Sender=%u | Size=%u | Session=%u | Replay=%u | Format=%u | BadCommand=%u | Stale=%u | QueueDrop=%u\n",
       sendingPaused ? "PAUSED" : (connectionStep == CONNECTED && hasRobotAck ? "SENDING" : "CONNECTING"),
-      currentCommand, lastAckCounter, deliveredPacketCount.load(), failedPacketCount.load(),
+      operatorIntent.command(), lastAckCounter, deliveredPacketCount.load(), failedPacketCount.load(),
       rejectedSenderCount.load(), rejectedSizeCount.load(), rejectedSessionCount,
       rejectedReplayCount, rejectedFormatCount, rejectedCommandCount, stalePacketCount,
       droppedPacketCount.load());
