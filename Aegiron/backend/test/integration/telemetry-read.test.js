@@ -117,6 +117,50 @@ test("PostgreSQL: latest and history preserve empty results", async () => {
   )), []);
 });
 
+test("PostgreSQL: history chooses independent field winners by observation time then ID, not receipt", async () => {
+  const records = [
+    record(1, 1, { latitude: 31.95, longitude: 35.91 }),
+    record(2, 8, { robot_battery_pct: 41, roll_deg: 0, received_at: record(2, 19).received_at }),
+    record(3, 8, { robot_battery_pct: 42, robot_current_mode: "manual" }),
+    record(4, 8, { ultrasonic_front_cm: 0 }),
+    record(5, 11, { ai_objects_detected: 0, ai_inference_engine: "fixture-cpu" }),
+    record(6, 19),
+    record(7, 29),
+    record(99, 9.5, { robot_id: OTHER_ROBOT, robot_battery_pct: 99 }),
+    record(100, 30, { robot_battery_pct: 100 }),
+  ];
+  const rows = await queryFixture(records, buildTelemetryHistoryReadQuery(
+    ROBOT, new Date(START), new Date(START + 30_000), 10,
+  ));
+  assert.deepEqual(rows.map(row => [row.bucketIndex, row.id, row.sourceSampleCount]), [
+    [0, 4, 7], [1, 6, 7], [2, 7, 7],
+  ]);
+  const [first, second, unmeasured] = rows.map(row => formatTelemetryReadRow(row));
+  assert.equal(first.observedAt, records[3].observed_at);
+  assert.equal(first.receivedAt, records[3].received_at);
+  assert.equal(rows[0].observations.robotBatteryPct.value, 42);
+  assert.equal(rows[0].observations.robotCurrentMode.value, "manual");
+  assert.equal(first.robotBattery.percentage, 42);
+  assert.equal(first.fieldMetadata.robotBattery.percentage.sampleId, 3);
+  assert.equal(first.orientation.rollDeg, 0);
+  assert.equal(first.fieldMetadata.orientation.rollDeg.sampleId, 2);
+  assert.equal(first.fieldMetadata.orientation.rollDeg.receivedAt, records[1].received_at);
+  assert.equal(first.robotState.currentMode, "manual");
+  assert.equal(first.gps.latitude, 31.95);
+  assert.equal(first.fieldMetadata.gps.longitude.sampleId, 1);
+  assert.equal(first.distanceSensors.frontCm, 0);
+  assert.equal(second.ai.objectsDetected, 0);
+  assert.equal(second.ai.inferenceEngine, "fixture-cpu");
+  assert.equal(second.fieldMetadata.ai.objectsDetected.sampleId, 5);
+  assert.equal(second.robotBattery.percentage, null);
+  assert.equal(second.fieldMetadata.robotBattery.percentage, null);
+  assert.equal(rows[2].observations, null);
+  for (const group of Object.keys(unmeasured.fieldMetadata)) {
+    assert.ok(Object.values(unmeasured[group]).every(value => value === null));
+    assert.ok(Object.values(unmeasured.fieldMetadata[group]).every(value => value === null));
+  }
+});
+
 test("PostgreSQL: partial runtime messages retain strings, zero counts and original freshness", async () => {
   const records = [
     record(1, 1, { robot_current_mode: "manual", robot_temperature_c: 0 }),

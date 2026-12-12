@@ -72,49 +72,64 @@ export function buildTelemetryHistoryReadQuery(
   windowEnd,
   bucketSeconds,
 ) {
+  const candidateColumns = TELEMETRY_FIELDS.map(([, columnName]) =>
+    Prisma.raw(`"${columnName}"`),
+  );
+  const rankColumn = fieldName => Prisma.raw(`"fieldRank_${fieldName}"`);
+  const firstFieldRanks = TELEMETRY_FIELDS.map(([fieldName, columnName]) =>
+    Prisma.sql`MIN("sampleRank") FILTER (WHERE ${Prisma.raw(`"${columnName}"`)} IS NOT NULL)
+      OVER "bucketWindow" AS ${rankColumn(fieldName)}`,
+  );
+  const winningRanks = TELEMETRY_FIELDS.map(([fieldName]) => rankColumn(fieldName));
   const fieldValues = TELEMETRY_FIELDS.map(([fieldName, columnName]) =>
-    Prisma.sql`(${fieldName}::text, to_jsonb(${Prisma.raw(`"sample"."${columnName}"`)}))`,
+    Prisma.sql`(${fieldName}::text,
+      CASE WHEN "sample"."sampleRank" = ${Prisma.raw(`"sample"."fieldRank_${fieldName}"`)}
+        THEN to_jsonb(${Prisma.raw(`"sample"."${columnName}"`)}) END)`,
   );
 
+  // Rank raw samples once per bucket using the existing history order. A
+  // partitioned minimum identifies each field's first non-null sample.
+  // Keep only the head and those field winners before expanding values;
+  // avoid both sorting every expanded field and joining the large input
+  // back to itself (which can be expensive for low-cardinality estimates).
   return Prisma.sql`
     WITH "candidates" AS (
-      SELECT *,
+      SELECT "id", "observed_at", "received_at", ${Prisma.join(candidateColumns)},
         FLOOR(EXTRACT(EPOCH FROM ("observed_at" - ${windowStart}::timestamptz)) /
-          ${bucketSeconds})::integer AS "bucketIndex",
-        COUNT(*) OVER ()::integer AS "sourceSampleCount"
+          ${bucketSeconds})::integer AS "bucketIndex"
       FROM "telemetry_samples"
       WHERE "robot_id" = ${robotId}::uuid
         AND "observed_at" >= ${windowStart}::timestamptz
         AND "observed_at" < ${windowEnd}::timestamptz
-    ), "heads" AS (
-      SELECT DISTINCT ON ("bucketIndex")
-        "bucketIndex", "id", "observed_at", "received_at", "sourceSampleCount"
+    ), "ranked" AS (
+      SELECT *, ROW_NUMBER() OVER (
+        PARTITION BY "bucketIndex" ORDER BY "observed_at" DESC, "id" DESC
+      ) AS "sampleRank"
       FROM "candidates"
-      ORDER BY "bucketIndex", "observed_at" DESC, "id" DESC
-    ), "latestFieldObservations" AS (
-      SELECT DISTINCT ON ("sample"."bucketIndex", "field"."fieldName")
-        "sample"."bucketIndex", "field"."fieldName", "field"."value",
-        "sample"."id", "sample"."observed_at", "sample"."received_at"
-      FROM "candidates" AS "sample"
-      CROSS JOIN LATERAL (VALUES ${Prisma.join(fieldValues)}) AS "field"("fieldName", "value")
-      WHERE "field"."value" IS NOT NULL
-      ORDER BY "sample"."bucketIndex", "field"."fieldName",
-        "sample"."observed_at" DESC, "sample"."id" DESC
-    ), "bucketObservations" AS (
-      SELECT "bucketIndex", jsonb_object_agg("fieldName", jsonb_build_object(
-        'value', "value", 'sampleId', "id",
-        'observedAt', "observed_at", 'receivedAt', "received_at"
-      )) AS "observations"
-      FROM "latestFieldObservations"
-      GROUP BY "bucketIndex"
+    ), "fieldRanks" AS (
+      SELECT *, COUNT(*) OVER "bucketWindow" AS "bucketCount",
+        ${Prisma.join(firstFieldRanks)}
+      FROM "ranked"
+      WINDOW "bucketWindow" AS (PARTITION BY "bucketIndex")
+    ), "winners" AS (
+      SELECT * FROM "fieldRanks"
+      WHERE "sampleRank" = 1 OR "sampleRank" IN (${Prisma.join(winningRanks)})
     )
-    SELECT "head"."id", "head"."observed_at" AS "observedAt",
-      "head"."received_at" AS "receivedAt", "head"."bucketIndex",
-      "head"."sourceSampleCount", "bucket"."observations"
-    FROM "heads" AS "head"
-    LEFT JOIN "bucketObservations" AS "bucket"
-      ON "bucket"."bucketIndex" = "head"."bucketIndex"
-    ORDER BY "head"."bucketIndex" ASC
+    SELECT MAX("sample"."id") FILTER (WHERE "sample"."sampleRank" = 1) AS "id",
+      MAX("sample"."observed_at") FILTER (WHERE "sample"."sampleRank" = 1) AS "observedAt",
+      MAX("sample"."received_at") FILTER (WHERE "sample"."sampleRank" = 1) AS "receivedAt",
+      "sample"."bucketIndex",
+      SUM(MAX("sample"."bucketCount")) OVER ()::integer AS "sourceSampleCount",
+      jsonb_object_agg("field"."fieldName", jsonb_build_object(
+        'value', "field"."value",
+        'sampleId', "sample"."id",
+        'observedAt', "sample"."observed_at", 'receivedAt', "sample"."received_at"
+      )) FILTER (WHERE "field"."value" IS NOT NULL) AS "observations"
+    FROM "winners" AS "sample"
+    LEFT JOIN LATERAL (VALUES ${Prisma.join(fieldValues)}) AS "field"("fieldName", "value")
+      ON "field"."value" IS NOT NULL
+    GROUP BY "sample"."bucketIndex"
+    ORDER BY "sample"."bucketIndex" ASC
   `;
 }
 
