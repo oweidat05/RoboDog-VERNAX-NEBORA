@@ -55,3 +55,51 @@ body[data-page-access-state="checking"] .app-layout,
 body[data-page-access-state="denied"] .app-layout {
     visibility: hidden;
 }
+
+/* Shared component recovery stays within its original panel. */
+.component-feedback {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    min-width: 0;
+    max-width: 100%;
+    padding: 16px;
+    color: var(--color-text-primary);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border-strong);
+    border-radius: 6px;
+    overflow-wrap: anywhere;
+    font-size: 13px;
+}
+[data-component-state="error"] > .component-feedback {
+    border-inline-start: 3px solid #ffb454;
+}
+.component-feedback p {
+    max-width: 42ch;
+    color: var(--color-text-secondary);
+}
+.system-meta[data-component-state="loading"],
+.system-meta[data-component-state="error"] {
+    height: auto;
+    min-height: 50px;
+}
+[data-component-src] > .component-feedback {
+    grid-column: 1 / -1;
+    width: 100%;
+}
+.component-retry {
+    min-height: 44px;
+    padding: 8px 14px;
+    border: 1px solid var(--color-accent);
+    border-radius: 4px;
+    color: var(--color-text-primary);
+    background: #0d294e;
+    cursor: pointer;
+}
+.component-retry:hover { background: var(--color-border-strong); }
+.component-retry:focus-visible,
+.component-feedback:focus-visible {
+    outline: 2px solid #71beff;
+    outline-offset: 3px;
+}

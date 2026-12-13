@@ -117,6 +117,7 @@ function dataHarness(access = Promise.resolve({ allowed: true })) {
       getRobotSlamMap(id) { return new Promise((resolve, reject) => requests.push({ id, resolve, reject })); },
     },
   };
+  require("./support/data-errors.cjs")(window);
   const context = { window, Date: class extends Date { static now() { return now; } }, console: { error: (...args) => logged.push(args) } };
   vm.runInNewContext(dataSource, context);
   return {

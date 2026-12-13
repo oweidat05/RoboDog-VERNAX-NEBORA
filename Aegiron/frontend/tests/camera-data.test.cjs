@@ -29,6 +29,7 @@ function setup(allowed = true) {
       stop() { throw Error("Camera manager must not stop shared robot data"); },
     },
   };
+  require("./support/data-errors.cjs")(window);
   const context = vm.createContext({ window, console });
   vm.runInContext(source("data/camera-data.js"), context);
   return {

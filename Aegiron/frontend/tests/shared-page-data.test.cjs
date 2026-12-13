@@ -204,6 +204,7 @@ function setup(page, allowed = true) {
   for (const name of [
     "shared/reading-utils.js",
     "shared/telemetry-history.js",
+    "shared/telemetry-records.js",
     "data/robot-data.js",
     "data/system-status-data.js",
     "components/telemetry-widgets.js",

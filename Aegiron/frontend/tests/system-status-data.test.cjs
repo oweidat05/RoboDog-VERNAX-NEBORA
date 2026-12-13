@@ -31,6 +31,7 @@ function setup(allowed = true) {
       },
     },
   };
+  require("./support/data-errors.cjs")(window);
   vm.runInNewContext(source, {
     window,
     Date: class extends Date { static now() { return now; } },
@@ -119,7 +120,7 @@ test("failed health requests clear old data, recover and isolate failing subscri
   h.advance(10000); h.emit("A"); await flush();
   h.requests[1].reject(new Error("network failed")); await flush();
   assert.equal(h.api.getSnapshot().response, null);
-  assert.equal(h.api.getSnapshot().error, "network failed");
+  assert.equal(h.api.getSnapshot().error.message, "network failed");
   assert.equal(h.api.getSnapshot().isLoading, false);
   h.advance(10000); h.emit("A"); await flush(); h.resolve(2); await flush();
   assert.equal(h.api.getSnapshot().response.robot.id, "A");
@@ -132,7 +133,7 @@ test("health manager respects denied page access, redirects and forbidden respon
   const denied = setup(false);
   denied.api.start(); denied.emit("A"); await flush();
   assert.equal(denied.requests.length, 0);
-  assert.match(denied.api.getSnapshot().error, /access/);
+  assert.match(denied.api.getSnapshot().error.message, /access/);
   for (const status of [null, 401, 403]) {
     const h = setup(); h.api.start(); h.emit("A"); await flush();
     if (status === null) h.requests[0].resolve(null);
@@ -147,5 +148,5 @@ test("health manager rejects responses for a different robot", async () => {
   const h = setup(); h.api.start(); h.emit("A"); await flush();
   h.requests[0].resolve({ robot: { id: "B" }, subsystems: [] }); await flush();
   assert.equal(h.api.getSnapshot().response, null);
-  assert.match(h.api.getSnapshot().error, /different robot/);
+  assert.match(h.api.getSnapshot().error.message, /different robot/);
 });

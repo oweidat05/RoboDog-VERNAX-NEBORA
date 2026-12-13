@@ -12,6 +12,7 @@
   function getSnapshot() {
     return {
       ...state,
+      error: state.error ? { ...state.error } : null,
       cameras: state.cameras.map((camera) => ({
         ...camera,
       })),
@@ -102,7 +103,7 @@
       }
 
       state.cameras = [];
-      state.error = error;
+      state.error = global.aegironRobotApi.normalizeDataError(error, "Could not load cameras.");
       state.hasLoaded = true;
     } finally {
       if (isCurrent()) {

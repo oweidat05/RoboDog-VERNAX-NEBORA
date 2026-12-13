@@ -19,6 +19,7 @@
   function getSnapshot() {
     return {
       ...state,
+      error: state.error ? { ...state.error } : null,
     };
   }
 
@@ -118,7 +119,7 @@
     } catch (error) {
       if (isCurrent()) {
         state.response = null;
-        state.error = error?.message || "Could not load system status.";
+        state.error = global.aegironRobotApi.normalizeDataError(error, "Could not load system status.");
 
         if (error?.status === 401 || error?.status === 403) {
           accessBlocked = true;

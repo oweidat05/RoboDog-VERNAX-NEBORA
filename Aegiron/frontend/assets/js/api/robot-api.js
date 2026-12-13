@@ -29,6 +29,65 @@
     return value !== null && typeof value === "object" && !Array.isArray(value);
   }
 
+  function isNonemptyText(value) {
+    return typeof value === "string" && value.trim().length > 0;
+  }
+
+  function isTimestamp(value) {
+    return typeof value === "string" && /^\d{4}-\d{2}-\d{2}T/.test(value)
+      && Number.isFinite(Date.parse(value));
+  }
+
+  function isNamedRecord(value) {
+    return isResponseObject(value) && ["id", "code", "name"].every((key) => isNonemptyText(value[key]));
+  }
+
+  function isUniqueRecordList(values, validate) {
+    return Array.isArray(values) && values.every(validate)
+      && new Set(values.map((value) => value.id)).size === values.length;
+  }
+
+  function isTimeWindow(data) {
+    return isTimestamp(data.windowStart) && isTimestamp(data.windowEnd)
+      && Date.parse(data.windowEnd) > Date.parse(data.windowStart);
+  }
+
+  function isFreshness(value) {
+    return isResponseObject(value) && isTimestamp(value.evaluatedAt)
+      && Number.isSafeInteger(value.staleAfterMs) && value.staleAfterMs > 0;
+  }
+
+  // Messages may contain only some sensor groups. Missing readings and zero
+  // remain valid; present groups and observations must be safe to render.
+  function isTelemetryRecord(value) {
+    if (!isResponseObject(value) || !Number.isSafeInteger(value.id) || value.id < 1
+      || !isTimestamp(value.observedAt) || !isTimestamp(value.receivedAt)) return false;
+    const groups = ["orientation", "robotBattery", "controllerBattery", "communication",
+      "ai", "robotState", "gps", "distanceSensors"];
+    for (const group of groups) {
+      if (!Object.hasOwn(value, group)) continue;
+      if (!isResponseObject(value[group])) return false;
+      for (const [field, reading] of Object.entries(value[group])) {
+        const text = (group === "ai" && field === "inferenceEngine")
+          || (group === "robotState" && field === "currentMode");
+        if (reading !== null && !(text ? isNonemptyText(reading) : Number.isFinite(reading))) return false;
+      }
+    }
+    if (Object.hasOwn(value, "fieldMetadata")) {
+      if (!isResponseObject(value.fieldMetadata)) return false;
+      for (const fields of Object.values(value.fieldMetadata)) {
+        if (!isResponseObject(fields)) return false;
+        for (const metadata of Object.values(fields)) {
+          if (metadata === null) continue;
+          if (!isResponseObject(metadata) || !Number.isSafeInteger(metadata.sampleId) || metadata.sampleId < 1
+            || !isTimestamp(metadata.observedAt) || !isTimestamp(metadata.receivedAt)
+            || (Object.hasOwn(metadata, "isStale") && typeof metadata.isStale !== "boolean")) return false;
+        }
+      }
+    }
+    return true;
+  }
+
   function getApiBaseUrl() {
     const host = global.location.hostname || "127.0.0.1";
 
@@ -209,7 +268,7 @@
       return [];
     }
 
-    if (!Array.isArray(data.robots)) {
+    if (!isUniqueRecordList(data.robots, isNamedRecord)) {
       throw createInvalidResponseError(
         "The backend returned an invalid robots response.",
         "INVALID_ROBOTS_RESPONSE",
@@ -235,10 +294,20 @@
     }
 
     if (
-      !isResponseObject(data.robot) ||
-      !isResponseObject(data.freshness) ||
-      !Array.isArray(data.subsystems) ||
-      !Array.isArray(data.events)
+      !isNamedRecord(data.robot) || data.robot.id !== robotId.trim() ||
+      !isFreshness(data.freshness) ||
+      !isUniqueRecordList(data.subsystems, (subsystem) => isNamedRecord(subsystem)
+        && typeof subsystem.isCritical === "boolean" && typeof subsystem.description === "string"
+        && ["online", "degraded", "offline", "no-data"].includes(subsystem.status)
+        && ["checkedAt", "lastHeartbeatAt"].every((key) => subsystem[key] === null || isTimestamp(subsystem[key]))
+        && ["latencyMs", "uptimeSeconds"].every((key) => subsystem[key] === null
+          || (Number.isFinite(subsystem[key]) && subsystem[key] >= 0))) ||
+      !isUniqueRecordList(data.events, (event) => isResponseObject(event)
+        && isNonemptyText(event.id) && isNonemptyText(event.title)
+        && ["recovery", "degraded", "offline", "no-data"].includes(event.type)
+        && (event.description === null || typeof event.description === "string")
+        && isTimestamp(event.occurredAt) && isResponseObject(event.subsystem)
+        && isNonemptyText(event.subsystem.code) && isNonemptyText(event.subsystem.name))
     ) {
       throw createInvalidResponseError(
         "The backend returned an invalid system status response.",
@@ -298,9 +367,13 @@
     }
 
     if (
-      typeof data.windowStart !== "string" ||
-      typeof data.windowEnd !== "string" ||
-      !Array.isArray(data.subsystems)
+      !isTimeWindow(data) || !isNamedRecord(data.robot) || data.robot.id !== robotId.trim() ||
+      !Number.isSafeInteger(data.bucketCount) || data.bucketCount < 1 || data.bucketCount > 1000 ||
+      !Number.isSafeInteger(data.bucketDurationMs) || data.bucketDurationMs < 1 ||
+      Date.parse(data.windowEnd) - Date.parse(data.windowStart) !== data.bucketCount * data.bucketDurationMs ||
+      !isUniqueRecordList(data.subsystems, (subsystem) => isNamedRecord(subsystem)
+        && Array.isArray(subsystem.states) && subsystem.states.length === data.bucketCount
+        && subsystem.states.every((state) => ["online", "degraded", "offline", "no-data"].includes(state)))
     ) {
       throw createInvalidResponseError(
         "The backend returned an invalid heartbeat response.",
@@ -321,7 +394,8 @@
 
     if (
       !Object.hasOwn(data, "telemetry") ||
-      (data.telemetry !== null && !isResponseObject(data.telemetry))
+      (data.telemetry !== null && !isTelemetryRecord(data.telemetry)) ||
+      (Object.hasOwn(data, "freshness") && !isFreshness(data.freshness))
     ) {
       throw createInvalidResponseError(
         "The backend returned an invalid telemetry response.",
@@ -344,9 +418,8 @@
     }
 
     if (
-      !Array.isArray(data.samples) ||
-      typeof data.windowStart !== "string" ||
-      typeof data.windowEnd !== "string" ||
+      !Array.isArray(data.samples) || !data.samples.every(isTelemetryRecord) ||
+      !isTimeWindow(data) || data.range !== range ||
       !Number.isFinite(data.effectiveBucketSeconds) ||
       data.effectiveBucketSeconds <= 0
     ) {
@@ -386,7 +459,7 @@
     }
 
     if (
-      !Array.isArray(data.samples) ||
+      !isUniqueRecordList(data.samples, isTelemetryRecord) ||
       !Number.isInteger(data.page) ||
       data.page < 1 ||
       !Number.isInteger(data.pageSize) ||
@@ -397,8 +470,11 @@
       data.totalPages < 0 ||
       typeof data.snapshot !== "string" ||
       data.snapshot.length === 0 ||
-      typeof data.windowStart !== "string" ||
-      typeof data.windowEnd !== "string"
+      !isTimeWindow(data) || data.range !== range ||
+      data.page !== Number(page) || data.pageSize !== Number(pageSize) ||
+      data.totalPages !== Math.ceil(data.totalCount / data.pageSize) ||
+      data.samples.length !== Math.max(0, Math.min(data.pageSize, data.totalCount - (data.page - 1) * data.pageSize)) ||
+      (snapshot !== null && data.snapshot !== snapshot)
     ) {
       throw createInvalidResponseError(
         "The backend returned an invalid telemetry samples response.",

@@ -12,12 +12,8 @@ const readingUtilsSource = readFileSync(
   join(__dirname, "../assets/js/shared/reading-utils.js"),
   "utf8",
 );
-// Exercise the actual functions without starting the browser's polling timer.
-const bootstrap = source.search(/\r?\ndocument\r?\n/);
-const functions =
-  source.slice(0, bootstrap) +
-  "\n" +
-  source.slice(source.indexOf("function changeTelemetryTablePage"));
+// Evaluate the complete page, including its real subscriptions and bindings.
+// Only browser scheduling and the shared data source are controlled by the fixture.
 
 class Element {
   constructor() {
@@ -38,6 +34,11 @@ class Element {
   }
   click() {
     this.clicks = (this.clicks ?? 0) + 1;
+    this.listeners?.get("click")?.({ target: this });
+  }
+  addEventListener(name, callback) {
+    this.listeners ??= new Map();
+    this.listeners.set(name, callback);
   }
   querySelector(key) {
     if (!this.nodes.has(key)) this.nodes.set(key, new Element());
@@ -71,6 +72,7 @@ function page(number, count = 201, size = 100) {
   };
 }
 function setup(api = {}) {
+  const lifecycle = { starts: 0, subscribers: [], intervals: [] };
   const elements = new Map(
     [
       ".telemetry-raw-panel",
@@ -79,11 +81,18 @@ function setup(api = {}) {
       "[data-telemetry-export-status]",
       "[data-telemetry-export-download]",
       "[data-telemetry-source]",
+      "[data-telemetry-time-range]",
+      "[data-chart-range]",
+      "[data-telemetry-data-rate]",
+      "[data-table-previous]",
+      "[data-table-next]",
+      "[data-table-latest]",
     ].map((key) => [key, new Element()]),
   );
   const document = {
     querySelector: (key) => elements.get(key) ?? null,
-    querySelectorAll: () => [],
+    querySelectorAll: (selector) => selector === "[data-telemetry-time-range], [data-chart-range]"
+      ? [elements.get("[data-telemetry-time-range]"), elements.get("[data-chart-range]")] : [],
     createElement: () => new Element(),
     createElementNS: () => new Element(),
   };
@@ -103,10 +112,17 @@ function setup(api = {}) {
     },
     console: { log() {}, error() {}, info() {} },
     window: {
+      setInterval(callback, delay) { lifecycle.intervals.push({ callback, delay }); return lifecycle.intervals.length; },
+      aegironRobotData: {
+        subscribe(callback) { lifecycle.subscribers.push(callback); },
+        getSnapshot() { return { robot: null, robots: [], telemetry: null, freshness: null, hasLoaded: false }; },
+        start() { lifecycle.starts++; },
+      },
       aegironRobotApi: {
         getRobots: async () => [robot],
         getLatestRobotTelemetry: async () => ({ telemetry: null }),
         getRobotTelemetryHistory: async () => ({ samples: [] }),
+        getRobotTelemetrySamples: async () => page(1, 0, 50),
         ...api,
       },
     },
@@ -127,7 +143,8 @@ function setup(api = {}) {
     ),
     context,
   );
-  vm.runInContext(functions, context);
+  vm.runInContext(readFileSync(join(__dirname, "../assets/js/shared/telemetry-records.js"), "utf8"), context);
+  vm.runInContext(source, context);
   const run = (text) => vm.runInContext(text, context);
   const nativeDownload = run("downloadTelemetryCsv");
   run(
@@ -142,11 +159,38 @@ function setup(api = {}) {
     nativeDownload,
     blobs,
     revoked,
+    lifecycle,
   };
 }
 async function flush() {
   for (let i = 0; i < 20; i++) await Promise.resolve();
 }
+
+test("complete Telemetry bootstrap subscribes once, renders store notifications and wires real controls", async () => {
+  const h = setup();
+  assert.equal(h.lifecycle.starts, 1);
+  assert.equal(h.lifecycle.subscribers.length, 1);
+  assert.deepEqual(h.lifecycle.intervals.map(({ delay }) => delay), [1000]);
+  assert.ok(h.elements.get("[data-telemetry-export]").listeners.has("click"));
+  assert.ok(h.elements.get("[data-telemetry-source]").listeners.has("change"));
+  assert.equal(h.state.history, null);
+  h.lifecycle.subscribers[0]({ robot: { ...robot, id: "bootstrap-robot" }, robots: [robot], telemetry: sample(5),
+    freshness: null, hasLoaded: true, isLoading: false });
+  await flush();
+  assert.equal(h.state.robot.id, "bootstrap-robot");
+  assert.equal(h.state.latest.id, 5);
+  for (const key of ["[data-telemetry-time-range]", "[data-chart-range]", "[data-telemetry-data-rate]"]) {
+    assert.ok(h.elements.get(key).listeners.has("change"));
+  }
+  h.elements.get("[data-telemetry-data-rate]").listeners.get("change")({ target: { value: "5" } });
+  await flush(); assert.equal(h.state.rate, "5");
+  h.elements.get("[data-chart-range]").listeners.get("change")({ target: { value: "6h" } });
+  await flush(); assert.equal(h.state.range, "6h");
+  const html = readFileSync(join(__dirname, "../telemetry.html"), "utf8");
+  for (const name of ["telemetry-history", "telemetry-records"]) {
+    assert.ok(html.indexOf(`shared/${name}.js`) < html.indexOf("pages/telemetry.js"));
+  }
+});
 
 test("Telemetry load, refresh and robot switch never write synthetic telemetry", async () => {
   const h = setup();
@@ -445,7 +489,7 @@ test("samples API encodes the snapshot and requests authenticated original recor
     fetch: async (url, opts) => {
       requested = url;
       options = opts;
-      return { status: 200, ok: true, json: async () => page(2, 201, 100) };
+      return { status: 200, ok: true, json: async () => ({ ...page(2, 201, 100), range: "6h", snapshot: "abc+/=" }) };
     },
   };
   vm.runInNewContext(apiSource, { window, URLSearchParams });

@@ -9,13 +9,13 @@ const source = (name) => fs.readFileSync(path.join(root, name), "utf8");
 const flush = async () => { for (let i = 0; i < 35; i++) await Promise.resolve(); };
 const plain = (value) => JSON.parse(JSON.stringify(value));
 const deferred = () => { let resolve, reject; const promise = new Promise((a, b) => { resolve = a; reject = b; }); return { promise, resolve, reject }; };
-const robots = [{ id: "a", code: "A" }, { id: "b", code: "B" }];
+const robots = [{ id: "a", code: "A", name: "Robot A" }, { id: "b", code: "B", name: "Robot B" }];
 const telemetry = (id) => ({ telemetry: { id }, freshness: { staleAfterMs: 60000 } });
 const alerts = (id) => ({ robotId: id, alerts: [{ id: "private-" + id }], summary: { total: 1 } });
 
 function fixture(kind, initialFailure) {
   const timers = new Map(), robotListeners = new Set(), calls = [];
-  let nextTimer = 0, failure = initialFailure, robot = { robot: robots[0] };
+  let nextTimer = 0, failure = initialFailure, robot = { robot: robots[0], hasLoaded: true, isLoading: false };
   let respond;
   const global = {
     location: { hostname: "127.0.0.1" },
@@ -32,13 +32,19 @@ function fixture(kind, initialFailure) {
     async getRobots() { return robots; },
     async getLatestRobotTelemetry(id) { calls.push(id); if (respond) return respond(id); if (failure) throw failure; return telemetry(id); },
     async getRobotAlerts(id) { calls.push(id); if (respond) return respond(id); if (failure) throw failure; return alerts(id); },
+    async getRobotCameras(id) { calls.push(id); if (failure) throw failure; return []; },
+    async getRobotSystemStatus(id) { calls.push(id); if (failure) throw failure; return { robot: { id }, subsystems: [], events: [] }; },
+    async getRobotSlamMap(id) { calls.push(id); if (failure) throw failure; return { map: null, freshness: {} }; },
   };
-  if (kind === "alert") global.aegironRobotData = {
+  if (kind !== "robot") global.aegironRobotData = {
     start() {}, getSnapshot: () => robot,
     subscribe(fn) { robotListeners.add(fn); return () => robotListeners.delete(fn); },
   };
   vm.runInContext(source("data/" + kind + "-data.js"), context);
-  const data = kind === "robot" ? global.aegironRobotData : global.aegironAlertData;
+  const data = global[{
+    robot: "aegironRobotData", alert: "aegironAlertData", camera: "aegironCameraData",
+    "system-status": "aegironSystemStatusData", "slam-map": "aegironSlamMapData",
+  }[kind]];
   return { global, api, data, calls, timers,
     fail(error) { failure = error; },
     respond(fn) { respond = fn; },
@@ -59,7 +65,7 @@ const failures = [
   { label: "malformed", error: Object.assign(new Error("The backend returned an invalid JSON response."), { name: "InvalidResponseError", code: "INVALID_JSON_RESPONSE" }), status: null, code: "INVALID_JSON_RESPONSE" },
 ];
 
-for (const kind of ["robot", "alert"]) {
+for (const kind of ["robot", "alert", "camera", "system-status", "slam-map"]) {
   for (const failure of failures) {
     test(kind + " store exposes only the consistent error contract for " + failure.label, async () => {
       const h = fixture(kind, failure.error); h.data.start(); await flush();
@@ -68,6 +74,7 @@ for (const kind of ["robot", "alert"]) {
       assert.deepEqual(plain(structuredClone(snapshot.error)), plain(snapshot.error));
       assert.equal(snapshot.isLoading, false);
       if (kind === "robot") { assert.equal(snapshot.telemetry, null); assert.equal(snapshot.freshness, null); }
+      else if (kind === "camera") assert.deepEqual(plain(snapshot.cameras), []);
       else assert.equal(snapshot.response, null);
       const before = h.calls.length; h.tick(); await flush();
       if ([401, 403].includes(failure.status)) assert.equal(h.calls.length, before, "authorization failures block polling");
@@ -84,6 +91,9 @@ for (const kind of ["robot", "alert"]) {
     assert.equal(JSON.stringify(h.data.getSnapshot()).includes("not-public"), false);
     h.data.stop();
   });
+
+  // Camera, health and map lifecycle recovery has dedicated manager suites.
+  if (!["robot", "alert"].includes(kind)) continue;
 
   test(kind + " store clears an old error while retrying and after recovery", async () => {
     const h = fixture(kind, new TypeError("offline")); h.data.start(); await flush();

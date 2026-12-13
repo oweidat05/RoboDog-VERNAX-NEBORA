@@ -15,7 +15,7 @@
   let unsubscribeRobotData = null;
 
   function getSnapshot() {
-    return Object.freeze({ ...state, accessBlocked });
+    return Object.freeze({ ...state, error: state.error ? Object.freeze({ ...state.error }) : null, accessBlocked });
   }
   function subscribe(listener) {
     if (typeof listener !== "function") throw new TypeError("Subscriber must be a function.");
@@ -71,7 +71,7 @@
     } catch (error) {
       if (isCurrent()) {
         state.response = null;
-        state.error = Object.freeze({ message: error?.message || "Could not load the SLAM map.", status: error?.status ?? null });
+        state.error = global.aegironRobotApi.normalizeDataError(error, "Could not load the SLAM map.");
         if ([401, 403].includes(error?.status)) {
           accessBlocked = true;
           refreshQueued = false;

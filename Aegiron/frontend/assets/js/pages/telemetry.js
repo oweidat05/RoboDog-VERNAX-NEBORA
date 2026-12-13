@@ -552,70 +552,7 @@ function renderGpsHistory() {
   message.textContent = "";
   message.hidden = true;
 }
-function createTelemetryTableRow(sample) {
-  const row = document.createElement("tr");
-  const timestampCell = document.createElement("td");
-  const timestamp = Date.parse(sample.observedAt);
-
-  if (Number.isFinite(timestamp)) {
-    const time = document.createElement("time");
-    const date = new Date(timestamp);
-
-    time.dateTime = date.toISOString();
-    time.textContent = date.toLocaleString("en-GB", {
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-      hourCycle: "h23",
-    });
-    time.title = date.toISOString();
-
-    timestampCell.append(time);
-  } else {
-    timestampCell.textContent = "—";
-  }
-
-  row.append(timestampCell);
-
-  const values = [
-    sample.orientation?.rollDeg,
-    sample.orientation?.pitchDeg,
-    sample.orientation?.yawDeg,
-    sample.robotBattery?.percentage,
-    sample.controllerBattery?.percentage,
-    sample.communication?.qualityPercentage,
-    sample.ai?.inferenceLoadPercentage,
-    sample.gps?.latitude,
-    sample.gps?.longitude,
-    sample.gps?.altitudeM,
-    sample.robotState?.currentMode,
-    sample.robotState?.temperatureC,
-    sample.ai?.inferenceEngine,
-    sample.ai?.processingTimeMs,
-    sample.ai?.objectsDetected,
-  ];
-
-  for (const [index, value] of values.entries()) {
-    const cell = document.createElement("td");
-
-    const isText = index === 10 || index === 12;
-    cell.textContent = isText
-      ? typeof value === "string" && value.trim() ? value : "—"
-      : Number.isFinite(value)
-      ? value.toLocaleString("en-US", {
-          useGrouping: false,
-          maximumFractionDigits: index === 7 || index === 8 ? 6 : 3,
-        })
-      : "—";
-
-    row.append(cell);
-  }
-
-  return row;
-}
+const createTelemetryTableRow = window.aegironTelemetryRecords.createTelemetryTableRow;
 function renderTelemetryTable() {
   const panel = document.querySelector(".telemetry-raw-panel");
 
@@ -708,78 +645,7 @@ function renderTelemetryTable() {
 
   latestButton.disabled = table.isLoading || telemetryState.robot === null;
 }
-function escapeCsvValue(value) {
-  if (value === null || value === undefined) {
-    return "";
-  }
-
-  let text = String(value);
-  // Protect spreadsheet text cells while keeping numeric measurements unchanged.
-  if (typeof value === "string" && /^[\s\u0000-\u001f\u007f]*[=+\-@]/.test(text)) {
-    text = "'" + text;
-  }
-
-  return `"${text.replaceAll('"', '""')}"`;
-}
-function buildTelemetryCsv(samples, includeHeader = true) {
-  const headers = [
-    "sample_id",
-    "observed_at_utc",
-    "received_at_utc",
-    "roll_deg",
-    "pitch_deg",
-    "yaw_deg",
-    "robot_battery_percentage",
-    "robot_battery_voltage_v",
-    "controller_battery_percentage",
-    "controller_battery_voltage_v",
-    "communication_quality_percentage",
-    "ai_inference_load_percentage",
-    "latitude",
-    "longitude",
-    "altitude_m",
-    "satellite_count",
-    "distance_front_cm",
-    "distance_left_cm",
-    "distance_right_cm",
-    "distance_rear_cm",
-    "robot_current_mode",
-    "robot_temperature_c",
-    "ai_inference_engine",
-    "ai_processing_time_ms",
-    "ai_objects_detected",
-  ];
-  const rows = samples.map((sample) => [
-    sample.id,
-    sample.observedAt,
-    sample.receivedAt,
-    sample.orientation?.rollDeg,
-    sample.orientation?.pitchDeg,
-    sample.orientation?.yawDeg,
-    sample.robotBattery?.percentage,
-    sample.robotBattery?.voltageV,
-    sample.controllerBattery?.percentage,
-    sample.controllerBattery?.voltageV,
-    sample.communication?.qualityPercentage,
-    sample.ai?.inferenceLoadPercentage,
-    sample.gps?.latitude,
-    sample.gps?.longitude,
-    sample.gps?.altitudeM,
-    sample.gps?.satelliteCount,
-    sample.distanceSensors?.frontCm,
-    sample.distanceSensors?.leftCm,
-    sample.distanceSensors?.rightCm,
-    sample.distanceSensors?.rearCm,
-    sample.robotState?.currentMode,
-    sample.robotState?.temperatureC,
-    sample.ai?.inferenceEngine,
-    sample.ai?.processingTimeMs,
-    sample.ai?.objectsDetected,
-  ]);
-  return (includeHeader ? [headers, ...rows] : rows)
-    .map((row) => row.map(escapeCsvValue).join(","))
-    .join("\r\n");
-}
+const { escapeCsvValue, buildTelemetryCsv } = window.aegironTelemetryRecords;
 function renderTelemetryExport() {
   const state = telemetryState.export;
   const button = document.querySelector("[data-telemetry-export]");
